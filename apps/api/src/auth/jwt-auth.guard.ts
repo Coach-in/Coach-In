@@ -4,14 +4,9 @@ import {
   Injectable,
   UnauthorizedException,
 } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
 import { Reflector } from '@nestjs/core';
-import { InjectRepository } from '@nestjs/typeorm';
 import { Request } from 'express';
-import jwt from 'jsonwebtoken';
-import { Repository } from 'typeorm';
-import { User } from '../users/entities/user.entity';
-import { TokenContent, UserRole } from '../utils/types/jwt.types';
+import { AuthTokenService } from './auth-token.service';
 import { AuthUser } from './auth.types';
 import { IS_PUBLIC_KEY } from './public.decorator';
 
@@ -19,9 +14,7 @@ import { IS_PUBLIC_KEY } from './public.decorator';
 export class JwtAuthGuard implements CanActivate {
   constructor(
     private readonly reflector: Reflector,
-    private readonly config: ConfigService,
-    @InjectRepository(User)
-    private readonly userRepository: Repository<User>,
+    private readonly tokens: AuthTokenService,
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
@@ -42,22 +35,9 @@ export class JwtAuthGuard implements CanActivate {
     throw new UnauthorizedException('Token is missing or invalid');
   }
 
-  private async authenticate(request: Request): Promise<AuthUser | null> {
-    const [scheme, token] = request.headers.authorization?.split(' ') ?? [];
-    if (scheme !== 'Bearer' || !token) return null;
-
-    let payload: TokenContent;
-    try {
-      payload = jwt.verify(
-        token,
-        this.config.getOrThrow<string>('JWT_SECRET'),
-      ) as TokenContent;
-    } catch {
-      return null;
-    }
-
-    const user = await this.userRepository.findOneBy({ id: payload.userId });
-    if (!user) return null;
-    return { id: user.id, email: user.email, role: user.role as UserRole };
+  private authenticate(request: Request): Promise<AuthUser | null> {
+    return this.tokens.verify(
+      AuthTokenService.bearerToken(request.headers.authorization),
+    );
   }
 }
