@@ -28,6 +28,7 @@ describe('NotificationsService', () => {
     from: jest.fn().mockReturnThis(),
     getMany: jest.fn(),
     execute: jest.fn(),
+    getCount: jest.fn(),
   };
 
   const notificationRepositoryMock = {
@@ -357,6 +358,65 @@ describe('NotificationsService', () => {
       queryBuilderMock.execute.mockResolvedValue({});
 
       await expect(service.markAllAsSeen(receiver.id)).resolves.toBe(0);
+    });
+  });
+
+  describe('hasUnread', () => {
+    it('looks for an unread notification of that type and data value', async () => {
+      queryBuilderMock.getCount.mockResolvedValue(1);
+
+      await expect(
+        service.hasUnread(
+          receiver.id,
+          NotificationType.MESSAGE_RECEIVED,
+          'conversationId',
+          'rel-1',
+        ),
+      ).resolves.toBe(true);
+
+      expect(queryBuilderMock.andWhere).toHaveBeenCalledWith(
+        'notification.data ->> :key = :value',
+        { key: 'conversationId', value: 'rel-1' },
+      );
+      expect(queryBuilderMock.andWhere).toHaveBeenCalledWith(
+        'notification.readAt IS NULL',
+      );
+    });
+
+    it('is false when there is none', async () => {
+      queryBuilderMock.getCount.mockResolvedValue(0);
+      await expect(
+        service.hasUnread(
+          receiver.id,
+          NotificationType.MESSAGE_RECEIVED,
+          'conversationId',
+          'rel-1',
+        ),
+      ).resolves.toBe(false);
+    });
+  });
+
+  describe('markSeenByData', () => {
+    it('marks the matching unread notifications of the receiver', async () => {
+      queryBuilderMock.execute.mockResolvedValue({ affected: 2 });
+
+      await expect(
+        service.markSeenByData(
+          receiver.id,
+          NotificationType.MESSAGE_RECEIVED,
+          'conversationId',
+          'rel-1',
+        ),
+      ).resolves.toBe(2);
+
+      expect(queryBuilderMock.where).toHaveBeenCalledWith(
+        'receiver_id = :receiverId',
+        { receiverId: receiver.id },
+      );
+      expect(queryBuilderMock.andWhere).toHaveBeenCalledWith(
+        '"data" ->> :key = :value',
+        { key: 'conversationId', value: 'rel-1' },
+      );
     });
   });
 

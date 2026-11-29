@@ -8,23 +8,14 @@ import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { LoggingInterceptor } from './utils/logging.interceptor';
 import { createValidationPipe } from './utils/validation-pipe';
 import { AllExceptionsFilter } from './utils/all-exceptions.filter';
+import { corsOrigin } from './utils/cors';
+import { CorsIoAdapter } from './utils/io-adapter';
 
 function securityHeaders(_req: Request, res: Response, next: NextFunction) {
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('X-Frame-Options', 'DENY');
   res.setHeader('Referrer-Policy', 'no-referrer');
   next();
-}
-
-function corsOrigin(config: ConfigService): string[] | boolean {
-  const origins = config.get<string>('CORS_ORIGINS');
-  if (origins) {
-    return origins
-      .split(',')
-      .map((origin) => origin.trim())
-      .filter(Boolean);
-  }
-  return config.get<string>('NODE_ENV') !== 'production';
 }
 
 async function bootstrap() {
@@ -48,6 +39,8 @@ async function bootstrap() {
     allowedHeaders: ['Content-Type', 'Accept', 'Authorization'],
     exposedHeaders: ['X-Next-Cursor'],
   });
+
+  app.useWebSocketAdapter(new CorsIoAdapter(app, corsOrigin(config)));
 
   if (!production || config.get<string>('SWAGGER_ENABLED') === 'true') {
     const swaggerConfig = new DocumentBuilder()
