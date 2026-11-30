@@ -5,6 +5,14 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { api, ApiProgramme } from "../programation/lib/api";
 import { downloadProgramme, exerciseCount } from "../programation/lib/programmes";
+import AccountForm from "../components/profile/AccountForm";
+import AthleteDetailsForm from "../components/profile/AthleteDetailsForm";
+import CoachingLinks from "../components/profile/CoachingLinks";
+import LogoutButton from "../components/profile/LogoutButton";
+import ProfileHero from "../components/profile/ProfileHero";
+import ProfileSkeleton from "../components/profile/ProfileSkeleton";
+import ProfileTabs from "../components/profile/ProfileTabs";
+import { profileApi } from "../components/profile/profileApi";
 
 interface Tag {
   id: string;
@@ -28,12 +36,7 @@ interface AthleteMe {
   };
 }
 
-const MOCK_MESSAGES = [
-  { id: 1, from: "Mon coach", content: "Excellent travail sur le squat cette semaine !", time: "Il y a 2h", read: false },
-  { id: 2, from: "Mon coach", content: "N'oublie pas de renseigner ton RPE après chaque séance.", time: "Hier", read: true },
-];
-
-type Tab = "overview" | "programmes" | "messages";
+type Tab = "overview" | "programmes" | "coachs" | "edit";
 
 const formatDate = (iso: string) =>
   new Date(iso).toLocaleDateString("fr-FR", { day: "numeric", month: "short", year: "numeric" });
@@ -46,6 +49,7 @@ export default function AthleteProfile() {
   const [tab, setTab] = useState<Tab>("overview");
   const [editGoals, setEditGoals] = useState(false);
   const [goals, setGoals] = useState("");
+  const [goalsError, setGoalsError] = useState("");
 
   const [token, setToken] = useState<string | null>(null);
   const [programmes, setProgrammes] = useState<ApiProgramme[]>([]);
@@ -101,8 +105,21 @@ export default function AthleteProfile() {
     fetchMe();
   }, [router]);
 
+  // Optimistic: the text stays on screen and is put back if the API refuses it
   const handleSaveGoals = async () => {
+    if (!athlete || !token) return;
+    const previous = athlete.goals ?? "";
     setEditGoals(false);
+    setGoalsError("");
+    if (goals === previous) return;
+    setAthlete({ ...athlete, goals });
+    try {
+      await profileApi.updateAthlete(token, athlete.id, { goals });
+    } catch {
+      setAthlete({ ...athlete, goals: previous });
+      setGoals(previous);
+      setGoalsError("Impossible d'enregistrer vos objectifs.");
+    }
   };
 
   // The list only carries the exercise entries: fetch the full programme (with image URLs) for the PDF
@@ -134,15 +151,6 @@ export default function AthleteProfile() {
     }
   };
   
-  const handleDisconnection = () => {
-    fetch("/api/auth/set-token", {
-      method: "DELETE",
-    }).then(() => {
-      router.push("/login");
-    },);
-  };
-
-  const unread = MOCK_MESSAGES.filter((m) => !m.read).length;
   const ownProgrammes = programmes.filter((p) => p.coach === null);
   const latest = programmes[0];
 
@@ -151,19 +159,7 @@ export default function AthleteProfile() {
     .map((p) => p[0].toUpperCase())
     .join("") ?? "?";
 
-  if (loading) {
-    return (
-      <div className="min-h-screen bg-navy-950 flex items-center justify-center">
-        <div className="flex flex-col items-center gap-3">
-          <svg className="animate-spin text-gold" width="28" height="28" fill="none" viewBox="0 0 24 24">
-            <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
-            <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
-          </svg>
-          <p className="text-ink-muted text-sm">Chargement du profil...</p>
-        </div>
-      </div>
-    );
-  }
+  if (loading) return <ProfileSkeleton />;
 
   if (error || !athlete) {
     return (
@@ -182,91 +178,47 @@ export default function AthleteProfile() {
     <div className="min-h-screen bg-gradient-to-br from-navy-950 via-navy-600 to-navy-500 text-ink px-[5vw] py-25">
       <div className="max-w-4xl mx-auto flex flex-col gap-6">
 
-        <div className="relative rounded-2xl overflow-hidden border border-gold-heavy bg-navy-900">
-          <div className="cover-gradient h-28 w-full" />
+        <ProfileHero
+          initials={initials}
+          username={athlete.user.username}
+          email={athlete.user.email}
+          action={<LogoutButton />}
+          badges={
+            <>
+              <span className="text-[0.7rem] font-semibold text-gold border border-gold-soft px-2 py-0.5 rounded-md bg-gold-muted">
+                Sportif
+              </span>
+              {athlete.age && (
+                <>
+                  <span className="text-ink-muted text-[0.7rem]">·</span>
+                  <span className="text-ink-muted text-[0.7rem]">{athlete.age} ans</span>
+                </>
+              )}
+            </>
+          }
+          stats={[
+            { n: programmes.length, l: "Programmes" },
+            { n: ownProgrammes.length, l: "Créés par moi" },
+            { n: athlete.tags.length, l: "Tags" },
+          ]}
+          tags={athlete.tags}
+        />
 
-          <div className="px-6 pb-6">
-            <div className="flex items-end justify-between -mt-8 mb-4">
-              <div className="font-display w-16 h-16 rounded-full bg-gradient-to-br from-gold to-gold-light flex items-center justify-center text-navy-950 font-black text-xl border-4 border-navy-900">
-                {initials}
-              </div>
-            </div>
-
-            <div className="flex flex-wrap items-start justify-between gap-4">
-              <div>
-                <h1 className="font-display text-xl font-bold text-ink">
-                  @{athlete.user.username}
-                </h1>
-                <p className="text-ink-muted text-sm mt-0.5">{athlete.user.email}</p>
-                <div className="flex items-center gap-1.5 mt-2">
-                  <span className="text-[0.7rem] font-semibold text-gold border border-gold-soft px-2 py-0.5 rounded-md bg-gold-muted">
-                    Sportif
-                  </span>
-                  {athlete.age && (
-                    <>
-                      <span className="text-ink-muted text-[0.7rem]">·</span>
-                      <span className="text-ink-muted text-[0.7rem]">{athlete.age} ans</span>
-                    </>
-                  )}
-                </div>
-              </div>
-
-              <button onClick={() => handleDisconnection()}
-              className="text-on-accent px-4 py-1.5 hover:text-graphite-800 rounded-lg bg-gradient-to-br from-danger-ink-soft to-danger font-bold hover:-translate-y-0.5 transition-all">
-                  Se déconnecter
-              </button>
-              <div className="flex gap-0 border border-gold-border rounded-xl overflow-hidden">
-                {[
-                  { n: programmes.length, l: "Programmes" },
-                  { n: ownProgrammes.length, l: "Créés par moi" },
-                  { n: athlete.tags.length, l: "Tags" },
-                ].map((s, i) => (
-                  <div key={i} className={`px-5 py-3 text-center ${i > 0 ? "border-l border-gold-border" : ""}`}>
-                    <div className="font-display text-lg font-bold text-gold-light">{s.n}</div>
-                    <div className="text-[0.65rem] text-ink-muted tracking-wide">{s.l}</div>
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            {athlete.tags.length > 0 && (
-              <div className="flex flex-wrap gap-2 mt-4">
-                {athlete.tags.map((tag) => (
-                  <span key={tag.id} className="flex items-center gap-1.5 text-[0.7rem] font-medium px-2.5 py-1 rounded-lg bg-gold-muted border border-gold-soft text-gold">
-                    {tag.name}
-                    <span className="text-[0.6rem] text-ink-muted font-normal">{tag.category.name}</span>
-                  </span>
-                ))}
-              </div>
-            )}
-          </div>
-        </div>
-
-        <div className="flex gap-0 border border-gold-heavy rounded-xl overflow-hidden bg-navy-900">
-          {([
-            { key: "overview",    label: "Vue d'ensemble" },
-            { key: "programmes",  label: "Programmes" },
-            { key: "messages",    label: "Messages", badge: unread },
-          ] as { key: Tab; label: string; badge?: number }[]).map((t, i) => (
-            <button
-              key={t.key}
-              onClick={() => setTab(t.key)}
-              className={`flex-1 flex items-center justify-center gap-2 py-3 text-sm font-semibold transition-all ${i > 0 ? "border-l border-gold-border" : ""} ${tab === t.key ? "bg-gradient-to-br from-gold to-gold-light text-navy-950" : "text-ink-muted hover:text-gold-light"}`}
-            >
-              {t.label}
-              {t.badge ? (
-                <span className={`text-[0.65rem] font-bold px-1.5 py-0.5 rounded-full ${tab === t.key ? "bg-on-accent-soft text-navy-950" : "bg-gold-soft text-gold"}`}>
-                  {t.badge}
-                </span>
-              ) : null}
-            </button>
-          ))}
-        </div>
+        <ProfileTabs
+          active={tab}
+          onChange={setTab}
+          tabs={[
+            { key: "overview", label: "Vue d'ensemble" },
+            { key: "programmes", label: "Programmes" },
+            { key: "coachs", label: "Mes coachs" },
+            { key: "edit", label: "Modifier" },
+          ]}
+        />
 
         {tab === "overview" && (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-5 stagger-children">
 
-            <div className="border border-gold-heavy rounded-2xl p-5 bg-navy-900 flex flex-col gap-3">
+            <div className="border border-gold-heavy rounded-2xl p-5 bg-navy-900 flex flex-col gap-3 transition-all duration-300 hover:-translate-y-0.5 hover:border-gold-active hover:shadow-glow">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2 text-[0.7rem] font-semibold tracking-[2px] uppercase text-gold">
                   <span className="w-4 h-px bg-gold" />
@@ -291,10 +243,11 @@ export default function AthleteProfile() {
                   {goals || <span className="italic">Aucun objectif renseigné.</span>}
                 </p>
               )}
+              {goalsError && <p role="alert" className="animate-pop-in text-danger-ink text-xs">{goalsError}</p>}
             </div>
 
             {/* Infos compte */}
-            <div className="border border-gold-heavy rounded-2xl p-5 bg-navy-900 flex flex-col gap-3">
+            <div className="border border-gold-heavy rounded-2xl p-5 bg-navy-900 flex flex-col gap-3 transition-all duration-300 hover:-translate-y-0.5 hover:border-gold-active hover:shadow-glow">
               <div className="flex items-center gap-2 text-[0.7rem] font-semibold tracking-[2px] uppercase text-gold">
                 <span className="w-4 h-px bg-gold" />
                 Informations
@@ -314,7 +267,7 @@ export default function AthleteProfile() {
               </div>
             </div>
 
-            <div className="border border-gold-heavy rounded-2xl p-5 bg-navy-900 flex flex-col gap-3 md:col-span-2">
+            <div className="border border-gold-heavy rounded-2xl p-5 bg-navy-900 flex flex-col gap-3 md:col-span-2 transition-all duration-300 hover:-translate-y-0.5 hover:border-gold-active hover:shadow-glow">
               <div className="flex items-center gap-2 text-[0.7rem] font-semibold tracking-[2px] uppercase text-gold">
                 <span className="w-4 h-px bg-gold" />
                 Dernier programme
@@ -350,7 +303,7 @@ export default function AthleteProfile() {
         )}
 
         {tab === "programmes" && (
-          <div className="flex flex-col gap-4">
+          <div className="flex flex-col gap-4 stagger-children">
             <div className="flex items-center justify-between">
               <p className="text-ink-muted text-sm">
                 {programmes.length} programme{programmes.length > 1 ? "s" : ""} au total
@@ -388,7 +341,7 @@ export default function AthleteProfile() {
               return (
                 <div
                   key={prog.id}
-                  className={`rounded-2xl border p-5 bg-navy-900 flex flex-wrap items-center justify-between gap-4 hover:bg-navy-800 transition-colors ${index === 0 ? "border-gold-active" : "border-gold-border"}`}
+                  className={`rounded-2xl border p-5 bg-navy-900 flex flex-wrap items-center justify-between gap-4 hover:bg-navy-800 hover:-translate-y-0.5 hover:shadow-glow transition-all duration-300 ${index === 0 ? "border-gold-active" : "border-gold-border"}`}
                 >
                   <div className="flex items-center gap-4 min-w-0">
                     <div
@@ -445,40 +398,39 @@ export default function AthleteProfile() {
           </div>
         )}
 
-        {tab === "messages" && (
-          <div className="flex flex-col gap-3">
-            <p className="text-ink-muted text-sm">{unread} message{unread > 1 ? "s" : ""} non lu{unread > 1 ? "s" : ""}</p>
-            {MOCK_MESSAGES.map((msg) => (
-              <div key={msg.id} className={`rounded-2xl border p-5 bg-navy-900 hover:bg-navy-800 transition-colors cursor-pointer ${!msg.read ? "border-gold-active" : "border-gold-border"}`}>
-                <div className="flex items-start justify-between gap-3">
-                  <div className="flex items-center gap-3">
-                    <div className="w-9 h-9 rounded-full bg-gradient-to-br from-azure-600 to-azure-500 flex items-center justify-center text-gold-light font-bold text-xs shrink-0">
-                      {msg.from.split(" ").map((n) => n[0]).join("")}
-                    </div>
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <span className="font-semibold text-ink text-sm">{msg.from}</span>
-                        {!msg.read && <span className="w-1.5 h-1.5 rounded-full bg-gold" />}
-                      </div>
-                      <p className="text-ink-muted text-xs mt-0.5 leading-relaxed">{msg.content}</p>
-                    </div>
-                  </div>
-                  <span className="text-ink-muted text-[0.65rem] shrink-0 mt-0.5">{msg.time}</span>
-                </div>
-              </div>
-            ))}
-            <button className="w-full py-3 rounded-xl border border-dashed border-gold-border text-ink-muted text-sm hover:text-gold-light hover:border-gold transition-all">
-              Ouvrir le chat complet →
-            </button>
+        {tab === "coachs" && token && <CoachingLinks token={token} role="athlete" />}
+
+        {tab === "edit" && token && (
+          <div className="grid grid-cols-1 gap-5 stagger-children">
+            <AthleteDetailsForm
+              token={token}
+              athleteId={athlete.id}
+              age={athlete.age}
+              goals={athlete.goals ?? ""}
+              tags={athlete.tags}
+              onSaved={async () => {
+                // Tags come back with their category, so reload the profile instead of guessing
+                const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/athletes/me`, {
+                  headers: { Authorization: `Bearer ${token}` },
+                });
+                if (res.ok) {
+                  const fresh: AthleteMe = await res.json();
+                  setAthlete(fresh);
+                  setGoals(fresh.goals ?? "");
+                }
+              }}
+            />
+            <AccountForm
+              token={token}
+              userId={athlete.user.id}
+              username={athlete.user.username}
+              email={athlete.user.email}
+              onSaved={(account) => setAthlete({ ...athlete, user: { ...athlete.user, ...account } })}
+            />
           </div>
         )}
 
       </div>
     </div>
   );
-}
-
-function getCookie(name: string): string {
-  const match = document.cookie.match(new RegExp(`(^| )${name}=([^;]+)`));
-  return match ? match[2] : "";
 }
