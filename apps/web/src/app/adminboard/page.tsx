@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
 interface CoachDocument {
@@ -19,6 +20,7 @@ interface CoachDocument {
 type ActionState = "idle" | "loading" | "done";
 
 export default function AdminPage() {
+  const router = useRouter();
   const [documents, setDocuments] = useState<CoachDocument[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -28,13 +30,32 @@ export default function AdminPage() {
   >({});
   const [preview, setPreview] = useState<CoachDocument | null>(null);
 
+  // The API only accepts admin requests, so every call carries the session token
+  const authHeaders = async (): Promise<Record<string, string>> => {
+    const { token } = await (await fetch("/api/auth/set-token")).json();
+    return token ? { Authorization: `Bearer ${token}` } : {};
+  };
+
+  const logout = async () => {
+    try {
+      await fetch("/api/auth/set-token", { method: "DELETE" });
+    } catch {}
+    router.push("/login");
+    router.refresh();
+  };
+
   const fetchDocuments = async () => {
     setLoading(true);
     setError("");
     try {
       const res = await fetch(
         `${process.env.NEXT_PUBLIC_API_URL}/coach-documents`,
+        { headers: await authHeaders() },
       );
+      if (res.status === 401 || res.status === 403) {
+        setError("Accès réservé aux administrateurs. Connectez-vous avec un compte admin.");
+        return;
+      }
       if (!res.ok) throw new Error();
       const data = await res.json();
       setDocuments(data);
@@ -57,7 +78,7 @@ export default function AdminPage() {
     try {
       const res = await fetch(
         `${process.env.NEXT_PUBLIC_API_URL}/coach-documents/${doc.id}/${type}`,
-        { method: "POST" },
+        { method: "POST", headers: await authHeaders() },
       );
       const data = await res.json();
       if (!res.ok) throw new Error(data.message);
@@ -136,6 +157,13 @@ export default function AdminPage() {
                 )}
               </p>
             </div>
+            <div className="flex items-center gap-2">
+            <button
+              onClick={logout}
+              className="px-4 py-2 rounded-lg border border-gold-border text-ink-muted text-xs font-semibold hover:text-gold-light hover:border-gold transition-all"
+            >
+              Se déconnecter
+            </button>
             <button
               onClick={fetchDocuments}
               className="flex items-center gap-2 px-4 py-2 rounded-lg border border-gold-border text-ink-muted text-xs font-semibold hover:text-gold-light hover:border-gold transition-all"
@@ -156,6 +184,7 @@ export default function AdminPage() {
               </svg>
               Actualiser
             </button>
+            </div>
           </div>
         </div>
 
