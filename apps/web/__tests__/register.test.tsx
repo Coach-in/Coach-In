@@ -177,7 +177,7 @@ describe('Register page - coach signup and diploma upload', () => {
     type(/Powerlifting/, 'Yoga')
     type(/Décrivez votre approche/, 'Je suis coach')
     fireEvent.click(screen.getByRole('button', { name: /Suivant/ }))
-    await screen.findByText(/Uploadez maintenant votre justificatif/)
+    await screen.findByText(/Envoyez maintenant votre justificatif/)
     return fetchMock
   }
 
@@ -240,6 +240,7 @@ describe('Register page - coach signup and diploma upload', () => {
     const [url, init] = fetchMock.mock.calls[2]
     expect(url).toBe('http://api.test/coach-documents/upload/coach-1')
     expect(init?.method).toBe('POST')
+    expect((init?.headers as Record<string, string>).Authorization).toBe('Bearer tok')
     expect((init?.body as FormData).get('file')).toBeInstanceOf(File)
 
     expect(push).not.toHaveBeenCalled()
@@ -275,9 +276,9 @@ describe('Register page - coach signup and diploma upload', () => {
     expect(await screen.findByText("Impossible d'envoyer le document.")).toBeTruthy()
   })
 
-  test('"Passer pour l\'instant" skips the upload', async () => {
+  test('the diploma step cannot be skipped', async () => {
     await signUpAsCoach()
-    fireEvent.click(screen.getByRole('button', { name: "Passer pour l'instant" }))
-    expect(push).toHaveBeenCalledWith('/profilcoach')
+    expect(screen.queryByRole('button', { name: /Passer/ })).toBeNull()
+    expect((screen.getByRole('button', { name: 'Envoyer le document' }) as HTMLButtonElement).disabled).toBe(true)
   })
 })

@@ -19,6 +19,7 @@ export default function RegisterPage() {
   const [error, setError] = useState("");
 
   const [coachId, setCoachId] = useState<string | null>(null);
+  const [authToken, setAuthToken] = useState<string | null>(null);
 
   const [file, setFile] = useState<File | null>(null);
   const [dragOver, setDragOver] = useState(false);
@@ -88,6 +89,7 @@ export default function RegisterPage() {
       if (role === "coach") {
         const id = data.coach?.id ?? data.user?.id;
         setCoachId(id);
+        setAuthToken(data.token);
         setStep(3);
       } else {
         router.push("/profilsportif");
@@ -100,7 +102,7 @@ export default function RegisterPage() {
   };
 
   const handleUpload = async () => {
-    if (!file || !coachId) return;
+    if (!file || !coachId || !authToken) return;
     setLoading(true);
     setError("");
     try {
@@ -109,7 +111,7 @@ export default function RegisterPage() {
 
       const res = await fetch(
         `${process.env.NEXT_PUBLIC_API_URL}/coach-documents/upload/${coachId}`,
-        { method: "POST", body: formData }
+        { method: "POST", headers: { Authorization: `Bearer ${authToken}` }, body: formData }
       );
 
       const data = await res.json();
@@ -329,7 +331,7 @@ export default function RegisterPage() {
                 <>
                   <div className="flex items-center gap-2 text-[0.75rem] text-ink-muted bg-gold-faint border border-gold-soft rounded-lg px-3 py-2">
                     <span className="w-1.5 h-1.5 rounded-full bg-gold shrink-0" />
-                    Votre compte est créé. Uploadez maintenant votre justificatif de diplôme.
+                    Votre compte est créé. Envoyez maintenant votre justificatif de diplôme : il est obligatoire pour que votre profil soit validé.
                   </div>
                   <div
                     onClick={() => fileInputRef.current?.click()}
@@ -382,16 +384,9 @@ export default function RegisterPage() {
                   <div className="flex gap-3">
                     <button
                       type="button"
-                      onClick={() => router.push("/profilcoach")}
-                      className="flex-1 py-3.5 rounded-xl border border-gold-border text-ink-muted font-medium text-sm hover:text-gold-light hover:border-gold transition-all"
-                    >
-                      Passer pour l&apos;instant
-                    </button>
-                    <button
-                      type="button"
                       onClick={handleUpload}
                       disabled={!file || loading}
-                      className="flex-1 py-3.5 rounded-xl bg-gradient-to-br from-gold to-gold-light text-navy-950 font-bold text-sm hover:shadow-glow-lg hover:-translate-y-0.5 transition-all disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+                      className="w-full py-3.5 rounded-xl bg-gradient-to-br from-gold to-gold-light text-navy-950 font-bold text-sm hover:shadow-glow-lg hover:-translate-y-0.5 transition-all disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center gap-2"
                     >
                       {loading && <Spinner />}
                       {loading ? "Envoi..." : "Envoyer le document"}
