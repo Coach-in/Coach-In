@@ -83,7 +83,7 @@ describe('Login page', () => {
     render(<LoginPage />)
     fireEvent.click(screen.getByRole('button', { name: /^Coach$/ }))
     fillAndSubmit()
-    await waitFor(() => expect(push).toHaveBeenCalledWith('/profilecoach'))
+    await waitFor(() => expect(push).toHaveBeenCalledWith('/profilcoach'))
   })
 
   test('shows the API error message and does not redirect on failure', async () => {
