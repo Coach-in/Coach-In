@@ -84,7 +84,7 @@ export async function getSession(): Promise<Session | null> {
   }
 }
 
-async function request<T>(token: string, path: string, init: RequestInit = {}): Promise<T> {
+export async function request<T>(token: string, path: string, init: RequestInit = {}): Promise<T> {
   const isJson = typeof init.body === "string";
   const res = await fetch(`${API_URL}${path}`, {
     ...init,

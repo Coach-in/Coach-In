@@ -1,6 +1,9 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import { relationshipByCoach } from "@/app/coaching/lib/relationships";
+import { useRelationships } from "@/app/coaching/lib/useRelationships";
+import { RequestCoachButton } from "./_components/RequestCoachButton";
 
 interface Tag {
   id: string;
@@ -32,6 +35,9 @@ export default function CoachesCatalog() {
   const [coaches, setCoaches] = useState<Coach[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const { session, relationships, upsert } = useRelationships();
+  const viewerRole = session === undefined ? undefined : (session?.role ?? "guest");
+  const byCoach = relationshipByCoach(relationships);
 
   useEffect(() => {
     const fetchCoaches = async () => {
@@ -203,9 +209,18 @@ export default function CoachesCatalog() {
                     ))}
                   </div>
 
-                  <button className="text-[0.75rem] font-semibold text-gold hover:text-gold-light transition-colors">
-                    Voir le profil →
-                  </button>
+                  <div className="flex flex-col gap-3">
+                    <RequestCoachButton
+                      coachId={coach.id}
+                      viewerRole={viewerRole}
+                      token={session?.token ?? null}
+                      existing={byCoach.get(coach.id)}
+                      onSent={upsert}
+                    />
+                    <button className="self-start text-[0.75rem] font-semibold text-gold hover:text-gold-light transition-colors">
+                      Voir le profil →
+                    </button>
+                  </div>
                 </div>
               </div>
             ))}
