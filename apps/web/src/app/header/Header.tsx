@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import NotificationsModal from "@/app/components/NotificationsModal";
 
@@ -11,6 +12,7 @@ type AuthState = {
 };
 
 export default function Header() {
+  const pathname = usePathname();
   const [auth, setAuth] = useState<AuthState>({
     authenticated: false,
     role: null,
@@ -25,14 +27,22 @@ export default function Header() {
         const tokenRes = await fetch("/api/auth/set-token");
         const { authenticated, token } = await tokenRes.json();
 
-        if (!authenticated || !token) return;
+        if (!authenticated || !token) {
+          setAuth({ authenticated: false, role: null, username: null });
+          setUnreadCount(0);
+          return;
+        }
 
         const meRes = await fetch(
           `${process.env.NEXT_PUBLIC_API_URL}/users/me`,
           { headers: { Authorization: `Bearer ${token}` } },
         );
 
-        if (!meRes.ok) return;
+        if (!meRes.ok) {
+          setAuth({ authenticated: false, role: null, username: null });
+          setUnreadCount(0);
+          return;
+        }
 
         const me = await meRes.json();
 
@@ -58,7 +68,9 @@ export default function Header() {
     };
 
     checkAuth();
-  }, []);
+    // Re-check on every navigation: the header stays mounted across pages,
+    // so it must notice a login, signup or logout done on another page
+  }, [pathname]);
 
   const profileHref = auth.role === "coach" ? "/profilcoach" : "/profilsportif";
 
@@ -71,7 +83,7 @@ export default function Header() {
     : null;
 
   return (
-    <header className="fixed top-0 left-0 right-0 z-50 border-b border-gold-warm bg-navy-950">
+    <header className="animate-fade-in fixed top-0 left-0 right-0 z-50 border-b border-gold-warm bg-navy-950">
       <div className="max-w-5xl mx-auto px-6 h-18 flex items-center justify-between">
         <Link
           href="/"
@@ -86,7 +98,7 @@ export default function Header() {
         <nav className="hidden md:flex items-center gap-8">
           <Link
             href="/catalog"
-            className="text-ink-muted hover:text-gold-light text-sm font-medium transition-colors"
+            className="relative text-ink-muted hover:text-gold-light text-sm font-medium transition-colors after:absolute after:left-0 after:-bottom-1 after:h-px after:w-full after:origin-left after:scale-x-0 after:bg-gold after:transition-transform after:duration-300 hover:after:scale-x-100"
           >
             Nos Coachs
           </Link>
@@ -94,10 +106,27 @@ export default function Header() {
           {auth.role === "athlete" && (
             <Link
               href="/programation"
-              className="text-ink-muted hover:text-gold-light text-sm font-medium transition-colors"
+              className="relative text-ink-muted hover:text-gold-light text-sm font-medium transition-colors after:absolute after:left-0 after:-bottom-1 after:h-px after:w-full after:origin-left after:scale-x-0 after:bg-gold after:transition-transform after:duration-300 hover:after:scale-x-100"
             >
               Programmation
             </Link>
+          )}
+
+          {(auth.role === "athlete" || auth.role === "coach") && (
+            <>
+              <Link
+                href="/coaching"
+                className="relative text-ink-muted hover:text-gold-light text-sm font-medium transition-colors after:absolute after:left-0 after:-bottom-1 after:h-px after:w-full after:origin-left after:scale-x-0 after:bg-gold after:transition-transform after:duration-300 hover:after:scale-x-100"
+              >
+                Mon coaching
+              </Link>
+              <Link
+                href="/messages"
+                className="relative text-ink-muted hover:text-gold-light text-sm font-medium transition-colors after:absolute after:left-0 after:-bottom-1 after:h-px after:w-full after:origin-left after:scale-x-0 after:bg-gold after:transition-transform after:duration-300 hover:after:scale-x-100"
+              >
+                Messages
+              </Link>
+            </>
           )}
 
           {auth.authenticated && (
@@ -120,7 +149,7 @@ export default function Header() {
                 />
               </svg>
               {unreadCount > 0 && (
-                <span className="absolute -top-1 -right-1 w-4 h-4 bg-gold-warm text-graphite-800 text-[0.6rem] font-bold rounded-full flex items-center justify-center">
+                <span className="absolute -top-1 -right-1 w-4 h-4 animate-pop-in bg-gold-warm text-graphite-800 text-[0.6rem] font-bold rounded-full flex items-center justify-center">
                   {unreadCount > 9 ? "9+" : unreadCount}
                 </span>
               )}
