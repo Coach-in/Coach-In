@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState } from "react";
 
 export enum NotificationStatus {
@@ -19,8 +20,10 @@ interface Notification {
   message: string;
   status: NotificationStatus;
   sentAt: string;
-  sender: User;
-  receiver: User;
+  link?: string | null;
+  // System notifications (e.g. diploma validation) have no sender
+  sender: User | null;
+  receiver: User | null;
 }
 
 interface NotificationsModalProps {
@@ -126,6 +129,10 @@ export default function NotificationsModal({
   };
 
   if (!isOpen) return null;
+
+  // Only links to pages that exist on the web app are rendered
+  const webLink = (link: string | null | undefined) =>
+    link && /^\/relationships\/[\w-]+$/.test(link) ? link : null;
 
   const unseenCount = notifications.filter(
     (n) => n.status === NotificationStatus.UNSEEN,
@@ -234,7 +241,7 @@ export default function NotificationsModal({
                 >
                   <div className="flex items-start gap-3">
                     <div className="w-9 h-9 rounded-full bg-gradient-to-br from-gold-warm to-gold-cream flex items-center justify-center text-graphite-800 font-bold text-sm shrink-0">
-                      {notification.sender.username
+                      {notification.sender?.username
                         ?.split("_")
                         .map((p) => p[0]?.toUpperCase())
                         .join("")
@@ -263,6 +270,20 @@ export default function NotificationsModal({
                       </div>
 
                       <div className="flex items-center gap-2 mt-2">
+                        {webLink(notification.link) && (
+                          <Link
+                            href={webLink(notification.link)!}
+                            onClick={() => {
+                              if (notification.status === NotificationStatus.UNSEEN) {
+                                markAsSeen(notification.id);
+                              }
+                              onClose();
+                            }}
+                            className="text-gold-warm hover:text-gold-cream text-xs font-semibold transition-colors"
+                          >
+                            Voir
+                          </Link>
+                        )}
                         {notification.status === NotificationStatus.UNSEEN && (
                           <button
                             onClick={() => markAsSeen(notification.id)}
