@@ -4,6 +4,7 @@ import { Reflector } from '@nestjs/core';
 import { Repository } from 'typeorm';
 import * as jwt from 'jsonwebtoken';
 import { JwtAuthGuard } from './jwt-auth.guard';
+import { AuthTokenService } from './auth-token.service';
 import { AuthUser } from './auth.types';
 import { User } from '../users/entities/user.entity';
 import { UserRole } from '../utils/types/jwt.types';
@@ -43,8 +44,10 @@ describe('JwtAuthGuard', () => {
     userRepository.findOneBy.mockResolvedValue(storedUser);
     guard = new JwtAuthGuard(
       reflector as unknown as Reflector,
-      config as unknown as ConfigService,
-      userRepository as unknown as Repository<User>,
+      new AuthTokenService(
+        config as unknown as ConfigService,
+        userRepository as unknown as Repository<User>,
+      ),
     );
   });
 

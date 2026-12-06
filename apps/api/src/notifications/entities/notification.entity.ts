@@ -21,6 +21,7 @@ export enum NotificationType {
   RELATIONSHIP_REFUSED = 'relationship.refused',
   COACH_APPROVED = 'coach.approved',
   COACH_DOCUMENT_REFUSED = 'coach.document-refused',
+  MESSAGE_RECEIVED = 'message.received',
 }
 
 @Entity()

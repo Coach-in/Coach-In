@@ -1,9 +1,4 @@
-import {
-  BadRequestException,
-  Injectable,
-  Logger,
-  NotFoundException,
-} from '@nestjs/common';
+import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { EntityManager, IsNull, Repository } from 'typeorm';
 import {
@@ -14,6 +9,7 @@ import {
 import { NotificationsStream } from './notifications-stream.service';
 import { User } from '../users/entities/user.entity';
 import { isSafeLink } from '../utils/safe-link';
+import { decodeCursor, encodeCursor } from '../utils/cursor';
 
 export interface CreateNotificationInput {
   type: NotificationType;
@@ -40,8 +36,6 @@ export interface RetentionOptions {
   anyOlderThanDays: number;
 }
 
-const CURSOR_PATTERN =
-  /^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z)\|([0-9a-f-]{36})$/i;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 @Injectable()
@@ -97,7 +91,7 @@ export class NotificationsService {
 
     if (options.unread) query.andWhere('notification.readAt IS NULL');
     if (options.cursor) {
-      const { sentAt, id } = this.decodeCursor(options.cursor);
+      const { sentAt, id } = decodeCursor(options.cursor);
       query.andWhere(
         '(notification.sentAt < :sentAt OR (notification.sentAt = :sentAt AND notification.id < :id))',
         { sentAt, id },
@@ -112,7 +106,7 @@ export class NotificationsService {
 
     return {
       items,
-      nextCursor: hasMore && last ? this.encodeCursor(last) : null,
+      nextCursor: hasMore && last ? encodeCursor(last.sentAt, last.id) : null,
     };
   }
 
@@ -152,6 +146,45 @@ export class NotificationsService {
       .update(Notification)
       .set({ status: NotificationStatus.SEEN, readAt: new Date() })
       .where('receiver_id = :userId', { userId })
+      .andWhere('"readAt" IS NULL')
+      .execute();
+    return result.affected ?? 0;
+  }
+
+  /**
+   * Whether the receiver has an unread notification of this type whose
+   * `data[key]` equals `value` (used to collapse repeated notifications).
+   */
+  async hasUnread(
+    receiverId: string,
+    type: NotificationType,
+    key: string,
+    value: string,
+  ): Promise<boolean> {
+    const count = await this.notificationRepository
+      .createQueryBuilder('notification')
+      .where('notification.receiver_id = :receiverId', { receiverId })
+      .andWhere('notification.type = :type', { type })
+      .andWhere(`notification.data ->> :key = :value`, { key, value })
+      .andWhere('notification.readAt IS NULL')
+      .getCount();
+    return count > 0;
+  }
+
+  /** Marks as seen the receiver's unread notifications of this type whose `data[key]` equals `value`. */
+  async markSeenByData(
+    receiverId: string,
+    type: NotificationType,
+    key: string,
+    value: string,
+  ): Promise<number> {
+    const result = await this.notificationRepository
+      .createQueryBuilder()
+      .update(Notification)
+      .set({ status: NotificationStatus.SEEN, readAt: new Date() })
+      .where('receiver_id = :receiverId', { receiverId })
+      .andWhere('"type" = :type', { type })
+      .andWhere(`"data" ->> :key = :value`, { key, value })
       .andWhere('"readAt" IS NULL')
       .execute();
     return result.affected ?? 0;
@@ -211,19 +244,5 @@ export class NotificationsService {
       .where(conditions.join(' OR '), parameters)
       .execute();
     return result.affected ?? 0;
-  }
-
-  private encodeCursor(notification: Notification): string {
-    return Buffer.from(
-      `${notification.sentAt.toISOString()}|${notification.id}`,
-    ).toString('base64url');
-  }
-
-  private decodeCursor(cursor: string): { sentAt: Date; id: string } {
-    const match = CURSOR_PATTERN.exec(
-      Buffer.from(cursor, 'base64url').toString('utf8'),
-    );
-    if (!match) throw new BadRequestException('Invalid cursor');
-    return { sentAt: new Date(match[1]), id: match[2] };
   }
 }
