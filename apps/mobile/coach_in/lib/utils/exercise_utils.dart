@@ -30,6 +30,15 @@ List<Map<String, dynamic>> mergeWithDefaults(
   ];
 }
 
+/// Only the creator may edit or delete an exercise; the API enforces it too.
+/// Defaults still to be added (no `id`) and exercises with no creator are
+/// never owned.
+bool isExerciseOwner(Map<String, dynamic> exercise, String? profileId) {
+  if (profileId == null || exercise['id'] == null) return false;
+  return exercise['createdById'] == profileId ||
+      exercise['createdByAthleteId'] == profileId;
+}
+
 /// Limits of `POST /exercices/:id/image`.
 const int maxExerciseImageBytes = 5 * 1024 * 1024;
 const List<String> exerciseImageExtensions = ['png', 'jpg', 'jpeg', 'webp'];
