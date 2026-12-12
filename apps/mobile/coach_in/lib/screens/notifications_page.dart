@@ -63,11 +63,17 @@ class _NotificationsPageState extends State<NotificationsPage> {
   }
 
   Future<void> _markAllSeen() async {
-    final unread =
-        _notifications.where((n) => n['status'] != 'seen').toList();
-
-    for (final notif in unread) {
-      await _markSeen(notif);
+    try {
+      await _apiService.markAllNotificationsSeen();
+      if (!mounted) return;
+      setState(() {
+        for (final n in _notifications) {
+          n['status'] = 'seen';
+        }
+      });
+    } catch (e) {
+      if (!mounted) return;
+      _showError('Could not mark the notifications as seen');
     }
   }
 

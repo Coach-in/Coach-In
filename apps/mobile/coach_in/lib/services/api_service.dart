@@ -431,6 +431,20 @@ class ApiService {
     }
   }
 
+  Future<int> fetchUnreadNotificationCount() async {
+    final response = await get('/notifications/unread-count', withAuth: true);
+    final body = await _decodeOrThrow(response) as Map<String, dynamic>;
+    return body['count'] as int;
+  }
+
+  /// Marks every notification as seen and returns how many were updated.
+  Future<int> markAllNotificationsSeen() async {
+    final response =
+        await post('/notifications/read-all', {}, withAuth: true);
+    final body = await _decodeOrThrow(response) as Map<String, dynamic>;
+    return body['updated'] as int;
+  }
+
   Future<void> _patchResource(String path, Map<String, dynamic> body) async {
     final response = await patch(path, body: body, withAuth: true);
 

@@ -6,11 +6,17 @@ class AppBottomNav extends StatelessWidget {
   final int currentIndex;
   final ValueChanged<int> onTap;
 
+  /// Unread count shown on the Profile tab; hidden when zero.
+  final int profileBadge;
+
   const AppBottomNav({
     super.key,
     required this.currentIndex,
     required this.onTap,
+    this.profileBadge = 0,
   });
+
+  static const profileIndex = 3;
 
   static const items = <({IconData icon, String label})>[
     (icon: Icons.explore, label: 'Explore'),
@@ -34,9 +40,13 @@ class AppBottomNav extends StatelessWidget {
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Icon(
-                    items[i].icon,
-                    color: i == currentIndex ? Colors.black : Colors.black54,
+                  Badge(
+                    isLabelVisible: i == profileIndex && profileBadge > 0,
+                    label: Text('$profileBadge'),
+                    child: Icon(
+                      items[i].icon,
+                      color: i == currentIndex ? Colors.black : Colors.black54,
+                    ),
                   ),
                   Text(
                     items[i].label,
