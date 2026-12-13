@@ -155,7 +155,7 @@ Pas de `@nestjs/jwt` : c'est `jsonwebtoken` directement, dans un seul endroit,
 
 ```
 POST /users/auth/signup  (public)
-  ├─ role admin : refusé sauf appelant admin, ou si aucun admin n'existe encore
+  ├─ role admin : refusé sauf appelant admin (comptes d'équipe : npm run seed:admins)
   ├─ email libre (insensible à la casse), sinon 409
   ├─ bcrypt.hash(password, 10)
   ├─ transaction : User + profil (coach | athlete | admin)

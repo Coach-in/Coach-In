@@ -25,10 +25,6 @@ export class AdminsService {
     return repository.save(admin);
   }
 
-  async count(): Promise<number> {
-    return this.adminRepository.count();
-  }
-
   async findAll(): Promise<Admin[]> {
     return this.adminRepository.find();
   }

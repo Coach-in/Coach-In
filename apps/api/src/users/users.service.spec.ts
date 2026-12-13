@@ -53,7 +53,6 @@ describe('UsersService', () => {
   };
   const adminsServiceMock = {
     create: jest.fn().mockResolvedValue(adminProfile),
-    count: jest.fn(),
   };
 
   const jwtSecret = 'unit-test-secret';
@@ -100,7 +99,6 @@ describe('UsersService', () => {
     );
     userRepositoryMock.findOne.mockResolvedValue(null);
     userRepositoryMock.findOneBy.mockResolvedValue(storedUser);
-    adminsServiceMock.count.mockResolvedValue(1);
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
@@ -214,15 +212,7 @@ describe('UsersService', () => {
       expect(created).toBeDefined();
     });
 
-    it('lets the very first admin be created when none exists yet', async () => {
-      adminsServiceMock.count.mockResolvedValue(0);
-
-      await expect(service.create(adminSignup)).resolves.toMatchObject({
-        admin: adminProfile,
-      });
-    });
-
-    it('refuses an anonymous admin signup once an admin exists', async () => {
+    it('refuses an anonymous admin signup, even on an empty database', async () => {
       await expect(service.create(adminSignup)).rejects.toThrow(
         ForbiddenException,
       );
