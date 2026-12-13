@@ -61,16 +61,19 @@ export class UsersService {
     });
   }
 
-  private async assertCanCreateAdmin(requester?: AuthUser): Promise<void> {
+  /**
+   * Admin accounts are created by an authenticated admin, or by the
+   * `seed:admins` command for the team accounts. Never anonymously.
+   */
+  private assertCanCreateAdmin(requester?: AuthUser): void {
     if (requester && isAdmin(requester)) return;
-    if ((await this.adminsService.count()) === 0) return;
     throw new ForbiddenException(
       'Only an administrator can create an admin account',
     );
   }
 
   async create(dto: CreateUserWithProfileDto, requester?: AuthUser) {
-    if (dto.role === UserRole.ADMIN) await this.assertCanCreateAdmin(requester);
+    if (dto.role === UserRole.ADMIN) this.assertCanCreateAdmin(requester);
 
     if (await this.findByEmail(dto.email)) {
       throw new ConflictException('Email already in use');

@@ -41,7 +41,11 @@ export class UsersController {
   constructor(private readonly usersService: UsersService) {}
 
   @Post('auth/signup')
-  @ApiOperation({ summary: 'Register a new user (athlete or coach)' })
+  @ApiOperation({
+    summary: 'Register a new user (athlete or coach)',
+    description:
+      'Public for athletes and coaches. role="admin" requires the token of an existing admin (403 otherwise); team admins are created with the `seed:admins` command.',
+  })
   @ApiBody({
     description:
       'User registration payload. Use role="athlete" or role="coach" and fill the matching profile field.',
@@ -86,7 +90,7 @@ export class UsersController {
           required: ['email', 'username', 'password', 'role', 'coachProfile'],
         },
         {
-          title: 'Admin signup',
+          title: 'Admin signup (admin token required)',
           properties: {
             email: { type: 'string', format: 'email' },
             username: { type: 'string' },

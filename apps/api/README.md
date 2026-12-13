@@ -73,6 +73,7 @@ Lues via `ConfigModule` (`isGlobal`). Voir `apps/api/.env.example`.
 | `MINIO_ACCESS_KEY` / `MINIO_SECRET_KEY` | credentials S3 | `minioadmin` hors production, **requis** en production |
 | `MINIO_BUCKET` | bucket des documents | `coach-documents` |
 | `PORT` | port d'écoute | `3000` |
+| `ADMIN_ACCOUNTS` | comptes admin de l'équipe, lus **uniquement** par `npm run seed:admins` (voir plus bas) | — |
 
 `MINIO_ENDPOINT` et `MINIO_PUBLIC_ENDPOINT` sont **volontairement différents** :
 l'API signe les URL avec l'endpoint interne, mais le navigateur doit pouvoir
@@ -101,6 +102,34 @@ Toutes depuis `apps/api`.
 
 `npm test` **n'a besoin de rien** : tous les dépôts et clients S3 sont mockés.
 `npm run test:e2e` est le seul qui parle au vrai Postgres et au vrai MinIO.
+
+---
+
+## Comptes administrateurs
+
+Aucune route publique ne crée d'admin : `POST /users/auth/signup` avec
+`role: "admin"` exige le token d'un admin existant (403 sinon). Les comptes admin
+de l'équipe se créent avec la commande `seed:admins`, qui lit `ADMIN_ACCOUNTS`
+(tableau JSON) :
+
+```bash
+# apps/api/.env (ne jamais committer de vrais mots de passe)
+ADMIN_ACCOUNTS='[{"email":"kerwan@example.com","username":"kerwan","password":"un-vrai-mot-de-passe"}]'
+```
+
+| Contexte | Commande |
+|---|---|
+| API lancée nativement (depuis `apps/api`) | `npm run seed:admins` |
+| Conteneur de dev (`docker compose`) | `docker compose exec api npm run seed:admins` |
+| Image de production | `node dist/scripts/seed-admins.js` |
+
+- Les mots de passe sont hachés (bcrypt) et jamais affichés.
+- La commande est idempotente : un email qui appartient déjà à un admin est
+  ignoré, **son mot de passe n'est pas modifié**. Un email déjà utilisé par un
+  coach ou un sportif est signalé en erreur, jamais promu admin.
+- Code de sortie `1` si une entrée est invalide ou n'a pas pu être créée.
+- Une fois les comptes créés, `ADMIN_ACCOUNTS` peut être retiré de l'environnement :
+  l'API elle-même ne le lit pas.
 
 ---
 
