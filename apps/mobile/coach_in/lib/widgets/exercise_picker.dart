@@ -9,6 +9,9 @@ import '../config/app_colors.dart';
 /// Searchable bottom-sheet content listing the exercise catalogue. Pops with
 /// the chosen exercise map, which may be a freshly created one: the catalogue
 /// starts empty on a new database, so exercises can be added from here.
+///
+/// The creator of an exercise can also edit or delete it. Those changes are
+/// applied to [catalogue] in place so the caller's copy stays in sync.
 class ExercisePicker extends StatefulWidget {
   final List<Map<String, dynamic>> catalogue;
 
@@ -22,6 +25,65 @@ class _ExercisePickerState extends State<ExercisePicker> {
   final ApiService _apiService = ApiService();
   String _query = '';
   String? _busyName;
+  String? _profileId;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadProfileId();
+  }
+
+  /// Best effort: without it the edit and delete actions are simply hidden.
+  Future<void> _loadProfileId() async {
+    try {
+      final id = await _apiService.fetchOwnProfileId();
+      if (mounted) setState(() => _profileId = id);
+    } catch (_) {}
+  }
+
+  void _showMessage(String message) {
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  Future<void> _edit(Map<String, dynamic> exercise) async {
+    final updated = await Navigator.push<Map<String, dynamic>>(
+      context,
+      MaterialPageRoute(builder: (_) => ExerciseCreatePage(exercise: exercise)),
+    );
+    if (updated == null || !mounted) return;
+    final i = widget.catalogue.indexWhere((e) => e['id'] == updated['id']);
+    setState(() {
+      if (i >= 0) widget.catalogue[i] = updated;
+    });
+  }
+
+  Future<void> _delete(Map<String, dynamic> exercise) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Supprimer cet exercice ?'),
+        content: Text('« ${exercise['name']} » sera supprimé du catalogue.'),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Annuler')),
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('Supprimer')),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    try {
+      await _apiService.deleteExercise(exercise['id']);
+      if (!mounted) return;
+      setState(() => widget.catalogue.removeWhere((e) => e['id'] == exercise['id']));
+    } catch (e) {
+      if (!mounted) return;
+      // 409: the exercise is still used by a programme.
+      _showMessage(errorMessage(e, fallback: "Impossible de supprimer l'exercice."));
+    }
+  }
 
   /// A default is copied into the catalogue the first time it is chosen.
   Future<void> _choose(Map<String, dynamic> exercise) async {
@@ -143,7 +205,22 @@ class _ExercisePickerState extends State<ExercisePicker> {
                                           fontSize: 11,
                                         ),
                                       )
-                                    : null,
+                                    : isExerciseOwner(e, _profileId)
+                                        ? PopupMenuButton<String>(
+                                            tooltip: 'Actions',
+                                            onSelected: (action) => action == 'edit'
+                                                ? _edit(e)
+                                                : _delete(e),
+                                            itemBuilder: (_) => const [
+                                              PopupMenuItem(
+                                                  value: 'edit',
+                                                  child: Text('Modifier')),
+                                              PopupMenuItem(
+                                                  value: 'delete',
+                                                  child: Text('Supprimer')),
+                                            ],
+                                          )
+                                        : null,
                             onTap: () => _choose(e),
                           ),
                       ],

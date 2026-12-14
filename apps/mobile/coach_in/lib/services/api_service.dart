@@ -573,6 +573,36 @@ class ApiService {
     return await _decodeOrThrow(response, expected: 201) as Map<String, dynamic>;
   }
 
+  /// Updates an exercise (`PATCH /exercices/:id`). Only its creator may do it.
+  /// An empty [description] clears it. Returns the updated exercise.
+  Future<Map<String, dynamic>> updateExercise(String id,
+      {required String name, required String description}) async {
+    final response = await patch(
+      '/exercices/$id',
+      body: {'name': name.trim(), 'description': description.trim()},
+      withAuth: true,
+    );
+    return await _decodeOrThrow(response) as Map<String, dynamic>;
+  }
+
+  /// Deletes an exercise (`DELETE /exercices/:id`). Only its creator may do
+  /// it, and the API answers 409 while a programme still uses it.
+  Future<void> deleteExercise(String id) => _deleteOrThrow('/exercices/$id');
+
+  /// Id of the caller's coach or athlete profile, which is what an exercise's
+  /// `createdById` / `createdByAthleteId` refer to. `null` for other roles.
+  Future<String?> fetchOwnProfileId() async {
+    final user = await fetchCurrentUser();
+    switch (user['role']) {
+      case 'coach':
+        return (await fetchCoachInfo())['id'] as String?;
+      case 'athlete':
+        return (await fetchAthleteInfo())['id'] as String?;
+      default:
+        return null;
+    }
+  }
+
   /// Uploads or replaces an exercise image (`POST /exercices/:id/image`).
   /// Only the exercise's creator may do it. Returns the updated exercise.
   Future<Map<String, dynamic>> uploadExerciseImage(
