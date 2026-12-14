@@ -1,6 +1,7 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import {
+  BadRequestException,
   ConflictException,
   ForbiddenException,
   NotFoundException,
@@ -8,11 +9,14 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { DataSource } from 'typeorm';
+import { createHash } from 'crypto';
 import * as bcrypt from 'bcrypt';
 import * as jwt from 'jsonwebtoken';
 
 import { UsersService } from './users.service';
 import { User } from './entities/user.entity';
+import { PasswordResetToken } from './entities/password-reset-token.entity';
+import { MailService } from '../mail/mail.service';
 import { CoachsService } from '../coachs/coachs.service';
 import { AthletesService } from '../athletes/athletes.service';
 import { AdminsService } from '../admins/admins.service';
@@ -32,8 +36,19 @@ describe('UsersService', () => {
   };
 
   const transactionalSave = jest.fn();
+  const transactionalUserUpdate = jest.fn();
+  const tokenRepositoryMock = {
+    findOne: jest.fn(),
+    delete: jest.fn(),
+    save: jest.fn(),
+    create: jest.fn((token: Partial<PasswordResetToken>) => token),
+  };
   const managerMock = {
-    getRepository: jest.fn(() => ({ save: transactionalSave })),
+    getRepository: jest.fn((entity: unknown) =>
+      entity === PasswordResetToken
+        ? tokenRepositoryMock
+        : { save: transactionalSave, update: transactionalUserUpdate },
+    ),
   };
   const dataSourceMock = {
     transaction: jest.fn((work: (manager: unknown) => Promise<unknown>) =>
@@ -56,6 +71,10 @@ describe('UsersService', () => {
     count: jest.fn(),
   };
 
+  const mailServiceMock = {
+    sendPasswordReset: jest.fn().mockResolvedValue(true),
+  };
+
   const jwtSecret = 'unit-test-secret';
 
   const configServiceMock = {
@@ -63,6 +82,9 @@ describe('UsersService', () => {
       if (key === 'JWT_SECRET') return jwtSecret;
       throw new Error(`missing ${key}`);
     }),
+    get: jest.fn((key: string, fallback?: string) =>
+      key === 'FRONTEND_URL' ? 'https://front.example.com/' : fallback,
+    ),
   };
 
   const athleteDto = { age: 22, goals: 'Improve endurance' };
@@ -111,6 +133,7 @@ describe('UsersService', () => {
         { provide: CoachsService, useValue: coachsServiceMock },
         { provide: AthletesService, useValue: athletesServiceMock },
         { provide: AdminsService, useValue: adminsServiceMock },
+        { provide: MailService, useValue: mailServiceMock },
       ],
     }).compile();
 
@@ -359,6 +382,150 @@ describe('UsersService', () => {
         message: `User ${storedUser.id} updated successfully`,
       });
       expect(userRepositoryMock.update).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('requestPasswordReset', () => {
+    const sha256 = (value: string) =>
+      createHash('sha256').update(value).digest('hex');
+
+    beforeEach(() => {
+      userRepositoryMock.findOne.mockResolvedValue(storedUser);
+      tokenRepositoryMock.findOne.mockResolvedValue(null);
+    });
+
+    it('does nothing for an unknown email', async () => {
+      userRepositoryMock.findOne.mockResolvedValue(null);
+
+      await expect(
+        service.requestPasswordReset('ghost@example.com'),
+      ).resolves.toBeUndefined();
+
+      expect(tokenRepositoryMock.save).not.toHaveBeenCalled();
+      expect(mailServiceMock.sendPasswordReset).not.toHaveBeenCalled();
+    });
+
+    it('stores only the hash of the token it mails', async () => {
+      await service.requestPasswordReset(storedUser.email);
+
+      const [to, data] = mailServiceMock.sendPasswordReset.mock.calls[0] as [
+        string,
+        { username: string; resetUrl: string; expiresInMinutes: number },
+      ];
+      const token = new URL(data.resetUrl).searchParams.get('token')!;
+      const saved = tokenRepositoryMock.create.mock.calls[0][0] as {
+        userId: string;
+        tokenHash: string;
+        expiresAt: Date;
+      };
+
+      expect(to).toBe(storedUser.email);
+      expect(data.username).toBe(storedUser.username);
+      expect(data.expiresInMinutes).toBe(30);
+      expect(
+        data.resetUrl.startsWith(
+          'https://front.example.com/reset-password?token=',
+        ),
+      ).toBe(true);
+      expect(token.length).toBeGreaterThanOrEqual(43);
+      expect(saved.userId).toBe(storedUser.id);
+      expect(saved.tokenHash).toBe(sha256(token));
+      expect(saved.tokenHash).not.toContain(token);
+      expect(saved.expiresAt.getTime()).toBeGreaterThan(Date.now());
+    });
+
+    it('replaces the previous tokens of the user', async () => {
+      await service.requestPasswordReset(storedUser.email);
+
+      expect(tokenRepositoryMock.delete).toHaveBeenCalledWith({
+        userId: storedUser.id,
+      });
+      expect(tokenRepositoryMock.save).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not send another mail during the cooldown', async () => {
+      tokenRepositoryMock.findOne.mockResolvedValue({
+        createdAt: new Date(Date.now() - 10 * 1000),
+      });
+
+      await service.requestPasswordReset(storedUser.email);
+
+      expect(tokenRepositoryMock.save).not.toHaveBeenCalled();
+      expect(mailServiceMock.sendPasswordReset).not.toHaveBeenCalled();
+    });
+
+    it('sends a new mail once the cooldown has passed', async () => {
+      tokenRepositoryMock.findOne.mockResolvedValue({
+        createdAt: new Date(Date.now() - 5 * 60 * 1000),
+      });
+
+      await service.requestPasswordReset(storedUser.email);
+
+      expect(mailServiceMock.sendPasswordReset).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('resetPassword', () => {
+    const token = 'raw-reset-token';
+    const tokenHash = createHash('sha256').update(token).digest('hex');
+
+    it('rejects an unknown token', async () => {
+      tokenRepositoryMock.findOne.mockResolvedValue(null);
+
+      await expect(
+        service.resetPassword(token, 'N3wPassword!'),
+      ).rejects.toThrow(BadRequestException);
+      expect(transactionalUserUpdate).not.toHaveBeenCalled();
+    });
+
+    it('rejects an expired token', async () => {
+      tokenRepositoryMock.findOne.mockResolvedValue({
+        userId: storedUser.id,
+        expiresAt: new Date(Date.now() - 1000),
+      });
+
+      await expect(
+        service.resetPassword(token, 'N3wPassword!'),
+      ).rejects.toThrow(BadRequestException);
+      expect(transactionalUserUpdate).not.toHaveBeenCalled();
+    });
+
+    it('looks the token up by its hash', async () => {
+      tokenRepositoryMock.findOne.mockResolvedValue(null);
+
+      await expect(
+        service.resetPassword(token, 'N3wPassword!'),
+      ).rejects.toThrow();
+
+      expect(tokenRepositoryMock.findOne).toHaveBeenCalledWith(
+        expect.objectContaining({ where: { tokenHash } }),
+      );
+    });
+
+    it('stores a bcrypt hash and burns every token of the user', async () => {
+      tokenRepositoryMock.findOne.mockResolvedValue({
+        userId: storedUser.id,
+        expiresAt: new Date(Date.now() + 60 * 1000),
+      });
+
+      await expect(
+        service.resetPassword(token, 'N3wPassword!'),
+      ).resolves.toEqual({
+        message: 'Password reset successfully',
+      });
+
+      const [id, changes] = transactionalUserUpdate.mock.calls[0] as [
+        string,
+        { password: string },
+      ];
+      expect(id).toBe(storedUser.id);
+      expect(changes.password).not.toBe('N3wPassword!');
+      await expect(
+        bcrypt.compare('N3wPassword!', changes.password),
+      ).resolves.toBe(true);
+      expect(tokenRepositoryMock.delete).toHaveBeenCalledWith({
+        userId: storedUser.id,
+      });
     });
   });
 

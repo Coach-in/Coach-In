@@ -1,0 +1,15 @@
+export const BRAND = {
+  name: "Coach'In",
+  tagline: 'La plateforme qui connecte sportifs et coachs certifiés',
+  background: '#0a0f1e',
+  surface: '#0d1528',
+  surfaceRaised: '#111d36',
+  border: '#162644',
+  text: '#f0eee8',
+  muted: '#8a96b0',
+  gold: '#c9a84c',
+  goldLight: '#e8c97a',
+  onGold: '#0a0f1e',
+  fontSans: "'Helvetica Neue', Helvetica, Arial, sans-serif",
+  fontSerif: "'Playfair Display', Georgia, 'Times New Roman', serif",
+} as const;

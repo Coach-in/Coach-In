@@ -12,6 +12,8 @@ describe('UsersController', () => {
   const usersServiceMock = {
     create: jest.fn(),
     login: jest.fn(),
+    requestPasswordReset: jest.fn(),
+    resetPassword: jest.fn(),
     findAll: jest.fn(),
     findOneId: jest.fn(),
     findOneAs: jest.fn(),
@@ -83,5 +85,34 @@ describe('UsersController', () => {
     await controller.create(dto, undefined);
 
     expect(usersServiceMock.create).toHaveBeenCalledWith(dto, undefined);
+  });
+
+  it('always answers the same message when a reset link is requested', async () => {
+    usersServiceMock.requestPasswordReset.mockResolvedValue(undefined);
+
+    const response = await controller.forgotPassword({
+      email: 'john@example.com',
+    });
+
+    expect(usersServiceMock.requestPasswordReset).toHaveBeenCalledWith(
+      'john@example.com',
+    );
+    expect(response).toEqual({
+      message:
+        'If an account exists for this email, a reset link has been sent',
+    });
+  });
+
+  it('passes the token and the new password to the service on reset', async () => {
+    usersServiceMock.resetPassword.mockResolvedValue({ message: 'ok' });
+
+    await expect(
+      controller.resetPassword({ token: 'abc', password: 'N3wPassword!' }),
+    ).resolves.toEqual({ message: 'ok' });
+
+    expect(usersServiceMock.resetPassword).toHaveBeenCalledWith(
+      'abc',
+      'N3wPassword!',
+    );
   });
 });

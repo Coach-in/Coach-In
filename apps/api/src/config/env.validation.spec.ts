@@ -30,4 +30,11 @@ describe('validateEnv', () => {
       'MINIO_ENDPOINT',
     );
   });
+
+  it('requires SMTP settings in production only', () => {
+    expect(() => validateEnv({ ...base, NODE_ENV: 'production' })).toThrow(
+      'MAIL_HOST, MAIL_USER, MAIL_PASSWORD',
+    );
+    expect(() => validateEnv(base)).not.toThrow();
+  });
 });

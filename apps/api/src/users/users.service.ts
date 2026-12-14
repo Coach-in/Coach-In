@@ -1,4 +1,6 @@
+import { createHash, randomBytes } from 'crypto';
 import {
+  BadRequestException,
   ConflictException,
   ForbiddenException,
   Injectable,
@@ -7,22 +9,30 @@ import {
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { ConfigService } from '@nestjs/config';
-import { DataSource, Raw, Repository } from 'typeorm';
+import { DataSource, LessThan, Raw, Repository } from 'typeorm';
 import bcrypt from 'bcrypt';
 import jwt from 'jsonwebtoken';
 import { CreateUserWithProfileDto } from './dto/create-user-with-profile.dto';
 import { LoginUserDto } from './dto/login-user.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
 import { User } from './entities/user.entity';
+import { PasswordResetToken } from './entities/password-reset-token.entity';
 import { TokenContent, UserRole } from '../utils/types/jwt.types';
 import { Pagination } from '../utils/pagination';
 import { CoachsService } from '../coachs/coachs.service';
 import { AthletesService } from '../athletes/athletes.service';
 import { AdminsService } from '../admins/admins.service';
+import { MailService } from '../mail/mail.service';
 import { AuthUser } from '../auth/auth.types';
 import { assertSelfOrAdmin, isAdmin } from '../auth/ownership';
 
 const TOKEN_LIFETIME = '10d';
+const PASSWORD_RESET_TTL_MINUTES = 30;
+const PASSWORD_RESET_COOLDOWN_MS = 60 * 1000;
+const DEFAULT_FRONTEND_URL = 'https://coachin.example.com';
+
+const hashResetToken = (token: string): string =>
+  createHash('sha256').update(token).digest('hex');
 
 @Injectable()
 export class UsersService {
@@ -38,6 +48,7 @@ export class UsersService {
     private readonly coachsService: CoachsService,
     private readonly athletesService: AthletesService,
     private readonly adminsService: AdminsService,
+    private readonly mailService: MailService,
   ) {}
 
   private createAccessToken(user: User): string {
@@ -147,6 +158,72 @@ export class UsersService {
     }
 
     return { user, token: this.createAccessToken(user) };
+  }
+
+  async requestPasswordReset(email: string): Promise<void> {
+    const user = await this.findByEmail(email);
+    if (!user) return;
+
+    const token = randomBytes(32).toString('base64url');
+    const issued = await this.dataSource.transaction(async (manager) => {
+      const tokens = manager.getRepository(PasswordResetToken);
+      await tokens.delete({ expiresAt: LessThan(new Date()) });
+
+      const latest = await tokens.findOne({
+        where: { userId: user.id },
+        order: { createdAt: 'DESC' },
+      });
+      if (
+        latest &&
+        Date.now() - latest.createdAt.getTime() < PASSWORD_RESET_COOLDOWN_MS
+      ) {
+        return false;
+      }
+
+      const now = Date.now();
+      await tokens.delete({ userId: user.id });
+      await tokens.save(
+        tokens.create({
+          userId: user.id,
+          tokenHash: hashResetToken(token),
+          createdAt: new Date(now),
+          expiresAt: new Date(now + PASSWORD_RESET_TTL_MINUTES * 60 * 1000),
+        }),
+      );
+      return true;
+    });
+    if (!issued) return;
+
+    const frontendUrl = this.config
+      .get<string>('FRONTEND_URL', DEFAULT_FRONTEND_URL)
+      .replace(/\/+$/, '');
+    void this.mailService.sendPasswordReset(user.email, {
+      username: user.username,
+      resetUrl: `${frontendUrl}/reset-password?token=${encodeURIComponent(token)}`,
+      expiresInMinutes: PASSWORD_RESET_TTL_MINUTES,
+    });
+  }
+
+  async resetPassword(token: string, password: string) {
+    const hashedPassword = await bcrypt.hash(password, 10);
+
+    await this.dataSource.transaction(async (manager) => {
+      const tokens = manager.getRepository(PasswordResetToken);
+      const record = await tokens.findOne({
+        where: { tokenHash: hashResetToken(token) },
+        lock: { mode: 'pessimistic_write' },
+      });
+      if (!record || record.expiresAt.getTime() <= Date.now()) {
+        throw new BadRequestException('Invalid or expired reset token');
+      }
+
+      await manager
+        .getRepository(User)
+        .update(record.userId, { password: hashedPassword });
+      await tokens.delete({ userId: record.userId });
+    });
+
+    return { message: 'Password reset successfully' };
   }
 
   async update(id: string, updateUserDto: UpdateUserDto, requester: AuthUser) {

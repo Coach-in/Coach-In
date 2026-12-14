@@ -6,6 +6,7 @@ import { User } from './entities/user.entity';
 import { CoachsModule } from '../coachs/coachs.module';
 import { AthletesModule } from '../athletes/athletes.module';
 import { AdminsModule } from '../admins/admins.module';
+import { MailModule } from '../mail/mail.module';
 
 @Module({
   imports: [
@@ -13,6 +14,7 @@ import { AdminsModule } from '../admins/admins.module';
     CoachsModule,
     AthletesModule,
     AdminsModule,
+    MailModule,
   ],
   controllers: [UsersController],
   providers: [UsersService],

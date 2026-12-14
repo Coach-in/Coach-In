@@ -5,6 +5,9 @@ const REQUIRED_IN_PRODUCTION = [
   'MINIO_PUBLIC_ENDPOINT',
   'MINIO_ACCESS_KEY',
   'MINIO_SECRET_KEY',
+  'MAIL_HOST',
+  'MAIL_USER',
+  'MAIL_PASSWORD',
 ];
 
 export function validateEnv(

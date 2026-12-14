@@ -8,6 +8,8 @@ import { validateEnv } from './config/env.validation';
 import { AppService } from './app.service';
 import { UsersModule } from './users/users.module';
 import { User } from './users/entities/user.entity';
+import { PasswordResetToken } from './users/entities/password-reset-token.entity';
+import { MailModule } from './mail/mail.module';
 import { CoachsModule } from './coachs/coachs.module';
 import { Coach } from './coachs/entities/coach.entity';
 import { AthletesModule } from './athletes/athletes.module';
@@ -52,6 +54,7 @@ const synchronize = (config: ConfigService): boolean => {
         database: config.get<string>('DB_NAME'),
         entities: [
           User,
+          PasswordResetToken,
           Coach,
           Athlete,
           Tag,
@@ -75,6 +78,7 @@ const synchronize = (config: ConfigService): boolean => {
       }),
     }),
     AuthModule,
+    MailModule,
     UsersModule,
     CoachsModule,
     AthletesModule,

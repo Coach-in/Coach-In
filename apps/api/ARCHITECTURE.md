@@ -50,6 +50,7 @@ Un module par domaine. Chaque module suit le même triplet :
 | `tags` | Tags + catégories, seed automatique au démarrage | 2 contrôleurs dans 1 module |
 | `relationships` | Mise en relation sportif ↔ coach, avec notifications | Machine à états + effets de bord |
 | `notifications` | Notifications utilisateur | |
+| `mail` | Envoi d'e-mails (SMTP, `nodemailer`) et modèles HTML dans `mail/templates/` | `MailService.send` ne lève jamais : un échec SMTP est loggé, pas renvoyé |
 | `coach-documents` | Upload/validation des diplômes, **MinIO** | Créneau S3, voir plus bas |
 | `utils` | `LoggingInterceptor`, `TokenContent`, `UserRole` | Pas un module Nest |
 
@@ -164,6 +165,16 @@ POST /users/auth/signup  (public)
 POST /users/auth/login   (public, 10 tentatives / 15 min par IP + email)
   └─ 401 identique pour email inconnu et mauvais mot de passe
 
+POST /users/auth/forgot-password  (public, 5 demandes / 15 min par IP + email)
+  ├─ 200 identique que l'email existe ou non
+  ├─ token = randomBytes(32), seul son SHA-256 est stocké (`PasswordResetToken`)
+  ├─ valable 30 minutes, un seul token actif par utilisateur, 60 s entre deux envois
+  └─ mail envoyé sans être attendu (pas de différence de durée de réponse)
+
+POST /users/auth/reset-password   (public)
+  ├─ 400 si token inconnu, expiré ou déjà utilisé
+  └─ bcrypt.hash(password, 10), tous les tokens de l'utilisateur supprimés
+
 GET  /users/me           → utilisateur du token
 ```
 
@@ -171,6 +182,9 @@ Le payload est volontairement minimal (`{ userId, email }`, type
 `TokenContent`) : `JwtAuthGuard` relit l'utilisateur en base à chaque requête.
 Le rôle est donc toujours celui de la base, un changement de rôle prend effet
 immédiatement et le token d'un compte supprimé cesse de fonctionner.
+
+> Réinitialiser le mot de passe **n'invalide pas** les JWT déjà émis (10 jours,
+> sans état) : seul le mot de passe change.
 
 > `User.refresh_token` **existe mais n'est jamais émis**, et il n'y a pas de
 > route `/auth/refresh`. Le token de 10 jours est le seul credential.
@@ -187,6 +201,7 @@ Les contrôleurs récupèrent l'appelant avec `@CurrentUser()`, les services
 reçoivent `requester: AuthUser` en dernier paramètre.
 
 Routes publiques : `GET /`, `POST /users/auth/signup`, `POST /users/auth/login`,
+`POST /users/auth/forgot-password`, `POST /users/auth/reset-password`,
 `GET /coachs` (catalogue web, coachs approuvés seulement), `GET /tags`,
 `GET /tags/:id`, `GET /tag-categories`, `GET /tag-categories/:id` (le formulaire
 d'inscription en a besoin avant d'avoir un token). Tout le reste exige un token.

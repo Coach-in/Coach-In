@@ -25,6 +25,8 @@ import {
 } from '@nestjs/swagger';
 import { UsersService } from './users.service';
 import { LoginUserDto } from './dto/login-user.dto';
+import { ForgotPasswordDto } from './dto/forgot-password.dto';
+import { ResetPasswordDto } from './dto/reset-password.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
 import { CurrentUser } from '../auth/current-user.decorator';
 import type { AuthUser } from '../auth/auth.types';
@@ -33,6 +35,7 @@ import { UserRole } from '../utils/types/jwt.types';
 import { Public } from '../auth/public.decorator';
 import { PaginationQueryDto } from '../utils/pagination';
 import { LoginThrottleGuard } from '../auth/login-throttle.guard';
+import { PasswordResetThrottleGuard } from '../auth/password-reset-throttle.guard';
 
 @ApiTags('Users')
 @ApiExtraModels(CreateUserWithProfileDto, CreateAthleteDto, CreateCoachDto)
@@ -289,6 +292,88 @@ export class UsersController {
   @UseGuards(LoginThrottleGuard)
   async login(@Body() loginUserDto: LoginUserDto) {
     return await this.usersService.login(loginUserDto);
+  }
+
+  @Post('auth/forgot-password')
+  @HttpCode(200)
+  @ApiOperation({ summary: 'Send a password reset link by email' })
+  @ApiBody({
+    type: ForgotPasswordDto,
+    examples: {
+      default: {
+        summary: 'Request a reset link',
+        value: { email: 'athlete@example.com' },
+      },
+    },
+  })
+  @ApiResponse({
+    status: 200,
+    description:
+      'Always returns the same message, whether or not an account exists for this email.',
+    schema: {
+      example: {
+        message:
+          'If an account exists for this email, a reset link has been sent',
+      },
+    },
+  })
+  @ApiResponse({
+    status: 429,
+    description: 'Too many password reset requests',
+    schema: {
+      example: {
+        statusCode: 429,
+        message: 'Too many password reset requests, try again later',
+      },
+    },
+  })
+  @Public()
+  @UseGuards(PasswordResetThrottleGuard)
+  async forgotPassword(@Body() forgotPasswordDto: ForgotPasswordDto) {
+    await this.usersService.requestPasswordReset(forgotPasswordDto.email);
+    return {
+      message:
+        'If an account exists for this email, a reset link has been sent',
+    };
+  }
+
+  @Post('auth/reset-password')
+  @HttpCode(200)
+  @ApiOperation({ summary: 'Set a new password using a reset token' })
+  @ApiBody({
+    type: ResetPasswordDto,
+    examples: {
+      default: {
+        summary: 'Reset the password',
+        value: {
+          token: 'q3Wq2mJ0m0yWc8mXQ1l0y3vVZ4n0aG1xk8J5vXr2b7E',
+          password: 'N3wStr0ngP@ss',
+        },
+      },
+    },
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Password updated, the user must log in again',
+    schema: { example: { message: 'Password reset successfully' } },
+  })
+  @ApiResponse({
+    status: 400,
+    description: 'Invalid or expired reset token',
+    schema: {
+      example: {
+        statusCode: 400,
+        message: 'Invalid or expired reset token',
+        error: 'Bad Request',
+      },
+    },
+  })
+  @Public()
+  async resetPassword(@Body() resetPasswordDto: ResetPasswordDto) {
+    return await this.usersService.resetPassword(
+      resetPasswordDto.token,
+      resetPasswordDto.password,
+    );
   }
 
   @Get('me')
