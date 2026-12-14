@@ -2,10 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import '../services/api_service.dart';
-import '../widgets/app_bottom_nav.dart';
-import './explore_page.dart';
+import '../utils/navigation.dart';
+import './admin_profile_page.dart';
+import './edit_profile_page.dart';
 import './notifications_page.dart';
 import './start_page.dart';
+import '../config/app_colors.dart';
 
 class ProfilePage extends StatefulWidget {
   const ProfilePage({super.key});
@@ -42,6 +44,15 @@ class _ProfilePageState extends State<ProfilePage> {
       final user = await _apiService.fetchCurrentUser();
       final role = user['role'];
 
+      if (role == 'admin') {
+        if (!mounted) return;
+        Navigator.pushReplacement(
+          context,
+          MaterialPageRoute(builder: (_) => const AdminProfilePage()),
+        );
+        return;
+      }
+
       Map<String, dynamic> profile;
 
       if (role == 'coach') {
@@ -66,6 +77,19 @@ class _ProfilePageState extends State<ProfilePage> {
     }
   }
 
+  Future<void> _openEditProfile() async {
+    final saved = await Navigator.push<bool>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => EditProfilePage(
+          profile: _profile!,
+          isCoach: _role == 'coach',
+        ),
+      ),
+    );
+    if (saved == true && mounted) _fetchProfile();
+  }
+
   Future<void> _logout() async {
     setState(() {
       _isLoggingOut = true;
@@ -76,9 +100,68 @@ class _ProfilePageState extends State<ProfilePage> {
 
     if (!mounted) return;
 
-    Navigator.pushReplacement(
-      context,
-      MaterialPageRoute(builder: (context) => StartPage()),
+    openAsRoot(context, const StartPage());
+  }
+
+  Future<void> _deleteAccount() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Supprimer le compte ?'),
+        content: const Text(
+            'Cette action est définitive : votre compte et votre profil seront supprimés.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Annuler'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Supprimer', style: TextStyle(color: Colors.red)),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+
+    try {
+      await _apiService.deleteAccount(_profile!['user']['id'] as String);
+      if (!mounted) return;
+      Navigator.pushAndRemoveUntil(
+        context,
+        MaterialPageRoute(builder: (_) => const StartPage()),
+        (_) => false,
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(errorMessage(e, fallback: 'Suppression impossible.'))),
+      );
+    }
+  }
+
+  /// Shown to a coach until an admin accepts their diploma document.
+  Widget _buildPendingApprovalBanner() {
+    return Container(
+      margin: const EdgeInsets.only(top: 12),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: Colors.orange.withValues(alpha: 0.15),
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: Colors.orange),
+      ),
+      child: Row(
+        children: [
+          const Icon(Icons.hourglass_top, color: Colors.orange),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              "Votre diplôme est en cours de vérification. Vous n'apparaîtrez dans le catalogue qu'après validation.",
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+          ),
+        ],
+      ),
     );
   }
 
@@ -89,7 +172,7 @@ class _ProfilePageState extends State<ProfilePage> {
       children: [
         CircleAvatar(
           radius: 32,
-          backgroundColor: const Color(0xffffd398),
+          backgroundColor: AppColors.accent,
           child: const Icon(Icons.person, color: Colors.black, size: 32),
         ),
         const SizedBox(width: 14),
@@ -118,7 +201,11 @@ class _ProfilePageState extends State<ProfilePage> {
             ],
           ),
         ),
-        const Icon(Icons.edit, color: Color(0xffffd398))
+        IconButton(
+          icon: const Icon(Icons.edit, color: AppColors.accent),
+          onPressed: _openEditProfile,
+          tooltip: 'Edit profile',
+        ),
       ],
     );
   }
@@ -133,7 +220,7 @@ class _ProfilePageState extends State<ProfilePage> {
       margin: const EdgeInsets.only(top: 18),
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: const Color(0xff1b2a41),
+        color: AppColors.surface,
         borderRadius: BorderRadius.circular(10),
         border: Border.all(color: Colors.white12),
       ),
@@ -143,7 +230,7 @@ class _ProfilePageState extends State<ProfilePage> {
           Text(
             title,
             style: GoogleFonts.montserrat(
-              color: const Color(0xffffd398),
+              color: AppColors.accent,
               fontWeight: FontWeight.w700,
               fontSize: 13,
               letterSpacing: 1,
@@ -169,7 +256,7 @@ class _ProfilePageState extends State<ProfilePage> {
       margin: const EdgeInsets.only(top: 18),
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: const Color(0xff1b2a41),
+        color: AppColors.surface,
         borderRadius: BorderRadius.circular(10),
         border: Border.all(color: Colors.white12),
       ),
@@ -179,7 +266,7 @@ class _ProfilePageState extends State<ProfilePage> {
           Text(
             'SPECIALTY',
             style: GoogleFonts.montserrat(
-              color: const Color(0xffffd398),
+              color: AppColors.accent,
               fontWeight: FontWeight.w700,
               fontSize: 13,
               letterSpacing: 1,
@@ -203,7 +290,7 @@ class _ProfilePageState extends State<ProfilePage> {
       margin: const EdgeInsets.only(top: 18),
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: const Color(0xff1b2a41),
+        color: AppColors.surface,
         borderRadius: BorderRadius.circular(10),
         border: Border.all(color: Colors.white12),
       ),
@@ -213,7 +300,7 @@ class _ProfilePageState extends State<ProfilePage> {
           Text(
             'TAGS',
             style: GoogleFonts.montserrat(
-              color: const Color(0xffffd398),
+              color: AppColors.accent,
               fontWeight: FontWeight.w700,
               fontSize: 13,
             ),
@@ -236,12 +323,12 @@ class _ProfilePageState extends State<ProfilePage> {
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: const Color(0xffffd398)),
+        border: Border.all(color: AppColors.accent),
       ),
       child: Text(
         label,
         style: GoogleFonts.montserrat(
-          color: const Color(0xffffd398),
+          color: AppColors.accent,
           fontSize: 11,
           fontWeight: FontWeight.w600,
         ),
@@ -256,7 +343,7 @@ class _ProfilePageState extends State<ProfilePage> {
       margin: const EdgeInsets.only(top: 18),
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: const Color(0xff1b2a41),
+        color: AppColors.surface,
         borderRadius: BorderRadius.circular(10),
         border: Border.all(color: Colors.white12),
       ),
@@ -266,7 +353,7 @@ class _ProfilePageState extends State<ProfilePage> {
           Text(
             'ACCOUNT',
             style: GoogleFonts.montserrat(
-              color: const Color(0xffffd398),
+              color: AppColors.accent,
               fontWeight: FontWeight.w700,
               fontSize: 13,
             ),
@@ -325,17 +412,17 @@ class _ProfilePageState extends State<ProfilePage> {
         margin: const EdgeInsets.only(bottom: 10),
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
-          color: isSeen ? const Color(0xff1b2a41) : const Color(0xff263859),
+          color: isSeen ? AppColors.surface : AppColors.surfaceRaised,
           borderRadius: BorderRadius.circular(10),
           border: Border.all(
-            color: isSeen ? Colors.white12 : const Color(0xffffd398),
+            color: isSeen ? Colors.white12 : AppColors.accent,
           ),
         ),
         child: Row(
           children: [
             Icon(
               Icons.notifications,
-              color: isSeen ? Colors.white38 : const Color(0xffffd398),
+              color: isSeen ? Colors.white38 : AppColors.accent,
             ),
 
             const SizedBox(width: 10),
@@ -371,7 +458,7 @@ class _ProfilePageState extends State<ProfilePage> {
       margin: const EdgeInsets.only(top: 18),
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: const Color(0xff1b2a41),
+        color: AppColors.surface,
         borderRadius: BorderRadius.circular(10),
         border: Border.all(color: Colors.white12),
       ),
@@ -384,7 +471,7 @@ class _ProfilePageState extends State<ProfilePage> {
               Text(
                 unread > 0 ? 'NOTIFICATIONS ($unread new)' : 'NOTIFICATIONS',
                 style: GoogleFonts.montserrat(
-                  color: const Color(0xffffd398),
+                  color: AppColors.accent,
                   fontWeight: FontWeight.w700,
                   fontSize: 13,
                 ),
@@ -428,11 +515,12 @@ class _ProfilePageState extends State<ProfilePage> {
     return Scaffold(
       backgroundColor: Theme.of(context).colorScheme.primary,
       appBar: AppBar(
+        automaticallyImplyLeading: false,
         title: const Text('My Profile'),
         backgroundColor: Theme.of(context).colorScheme.primary,
         actions: [
           IconButton(
-            icon: const Icon(Icons.refresh, color: Color(0xffffd398)),
+            icon: const Icon(Icons.refresh, color: AppColors.accent),
             onPressed: _fetchProfile,
           )
         ],
@@ -442,11 +530,23 @@ class _ProfilePageState extends State<ProfilePage> {
         child: _isLoading
             ? const Center(
                 child: CircularProgressIndicator(
-                  color: Color(0xffffd398),
+                  color: AppColors.accent,
                 ),
               )
             : _errorMessage != null
-                ? Center(child: Text(_errorMessage!))
+                ? Center(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(_errorMessage!),
+                        const SizedBox(height: 20),
+                        TextButton(
+                          onPressed: _logout,
+                          child: const Text('Log out'),
+                        ),
+                      ],
+                    ),
+                  )
                 : _profile == null
                     ? const Center(child: Text('Profile unavailable'))
                     : RefreshIndicator(
@@ -454,6 +554,8 @@ class _ProfilePageState extends State<ProfilePage> {
                         child: ListView(
                         children: [
                           _buildHeader(_profile!),
+                          if (_role == 'coach' && _profile!['isApproved'] != true)
+                            _buildPendingApprovalBanner(),
                           _buildNotificationsCard(),
                           _buildGoalsOrBioCard(_profile!),
                           _buildSpecialtyCard(_profile!),
@@ -467,8 +569,8 @@ class _ProfilePageState extends State<ProfilePage> {
                               shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(8),
                               ),
-                              side: const BorderSide(width: 1.3, color: Color(0xffffd398)),
-                              backgroundColor: const Color(0xffffd398),
+                              side: const BorderSide(width: 1.3, color: AppColors.accent),
+                              backgroundColor: AppColors.accent,
                             ),
                             child: _isLoggingOut
                                 ? const SizedBox(
@@ -488,11 +590,17 @@ class _ProfilePageState extends State<ProfilePage> {
                                     ),
                                   ),
                             ),
+                          TextButton(
+                            onPressed: _isLoggingOut ? null : _deleteAccount,
+                            child: const Text(
+                              'Supprimer mon compte',
+                              style: TextStyle(color: Colors.red),
+                            ),
+                          ),
                           ],
                         ),
                       ),
       ),
-      bottomNavigationBar: const AppBottomNav(currentPage: 'profile'),
     );
   }
 }

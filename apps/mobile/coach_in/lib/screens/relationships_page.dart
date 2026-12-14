@@ -2,7 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import '../services/api_service.dart';
-import '../widgets/app_bottom_nav.dart';
+import './athlete_detail_page.dart';
+import '../config/app_colors.dart';
 
 class RelationshipsPage extends StatefulWidget {
   const RelationshipsPage({super.key});
@@ -60,7 +61,7 @@ class _RelationshipsPageState extends State<RelationshipsPage> {
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Could not $action the request')),
+        SnackBar(content: Text(errorMessage(e, fallback: 'Could not $action the request'))),
       );
     } finally {
       if (mounted) setState(() => _busyId = null);
@@ -80,7 +81,7 @@ class _RelationshipsPageState extends State<RelationshipsPage> {
         width: 20,
         height: 20,
         child: CircularProgressIndicator(
-          color: Color(0xffffd398),
+          color: AppColors.accent,
           strokeWidth: 2.5,
         ),
       );
@@ -97,7 +98,7 @@ class _RelationshipsPageState extends State<RelationshipsPage> {
           ),
           IconButton(
             tooltip: 'Accept',
-            icon: const Icon(Icons.check, color: Color(0xffffd398)),
+            icon: const Icon(Icons.check, color: AppColors.accent),
             onPressed: () => _review(relationship, 'accept'),
           ),
         ],
@@ -108,7 +109,7 @@ class _RelationshipsPageState extends State<RelationshipsPage> {
     return Text(
       status[0].toUpperCase() + status.substring(1),
       style: GoogleFonts.montserrat(
-        color: status == 'accepted' ? const Color(0xffffd398) : Colors.white54,
+        color: status == 'accepted' ? AppColors.accent : Colors.white54,
         fontSize: 12,
         fontWeight: FontWeight.w600,
       ),
@@ -116,11 +117,28 @@ class _RelationshipsPageState extends State<RelationshipsPage> {
   }
 
   Widget _buildTile(Map<String, dynamic> relationship) {
+    final athlete = relationship['athlete'];
+    final canOpenAthlete = _role == 'coach' && athlete is Map<String, dynamic>;
+
+    return GestureDetector(
+      onTap: canOpenAthlete
+          ? () => Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => AthleteDetailPage(athlete: athlete),
+                ),
+              )
+          : null,
+      child: _buildTileBody(relationship),
+    );
+  }
+
+  Widget _buildTileBody(Map<String, dynamic> relationship) {
     return Container(
       margin: const EdgeInsets.only(bottom: 10),
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
       decoration: BoxDecoration(
-        color: const Color(0xff1b2a41),
+        color: AppColors.surface,
         borderRadius: BorderRadius.circular(10),
         border: Border.all(color: Colors.white12),
       ),
@@ -156,7 +174,7 @@ class _RelationshipsPageState extends State<RelationshipsPage> {
           child: Text(
             title,
             style: GoogleFonts.montserrat(
-              color: const Color(0xffffd398),
+              color: AppColors.accent,
               fontWeight: FontWeight.w700,
               fontSize: 13,
             ),
@@ -170,7 +188,7 @@ class _RelationshipsPageState extends State<RelationshipsPage> {
   Widget _buildBody() {
     if (_isLoading) {
       return const Center(
-        child: CircularProgressIndicator(color: Color(0xffffd398)),
+        child: CircularProgressIndicator(color: AppColors.accent),
       );
     }
 
@@ -218,6 +236,7 @@ class _RelationshipsPageState extends State<RelationshipsPage> {
     return Scaffold(
       backgroundColor: Theme.of(context).colorScheme.primary,
       appBar: AppBar(
+        automaticallyImplyLeading: false,
         title: const Text('Connections'),
         backgroundColor: Theme.of(context).colorScheme.primary,
       ),
@@ -225,7 +244,6 @@ class _RelationshipsPageState extends State<RelationshipsPage> {
         padding: const EdgeInsets.all(20),
         child: _buildBody(),
       ),
-      bottomNavigationBar: const AppBottomNav(currentPage: 'connections'),
     );
   }
 }
