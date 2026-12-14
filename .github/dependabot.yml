@@ -12,6 +12,11 @@ updates:
       default-days: 7
     commit-message:
       prefix: chore(api)
+    ignore:
+      - dependency-name: '@nestjs/swagger'
+        update-types: ['version-update:semver-major']
+      - dependency-name: '@eslint/js'
+        update-types: ['version-update:semver-major']
     groups:
       nestjs:
         patterns: ['@nestjs/*']
