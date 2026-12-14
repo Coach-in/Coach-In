@@ -2,10 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import '../services/api_service.dart';
-import '../widgets/app_bottom_nav.dart';
+import '../utils/tag_utils.dart';
 import './coach_detail_page.dart';
-import './start_page.dart';
-import './profile_page.dart';
+import '../config/app_colors.dart';
 
 class ExplorePage extends StatefulWidget {
   const ExplorePage({super.key});
@@ -22,6 +21,7 @@ class _ExplorePageState extends State<ExplorePage> {
 
   List<Map<String, dynamic>> _coaches = [];
   String? _role;
+  String? _selectedTag;
 
   @override
   void initState() {
@@ -65,6 +65,50 @@ class _ExplorePageState extends State<ExplorePage> {
     }
   }
 
+  List<String> get _tagNames {
+    final names = <String>{};
+    for (final coach in _coaches) {
+      for (final t in (coach['tags'] as List? ?? [])) {
+        names.add(t['name'] as String);
+      }
+    }
+    return names.toList()..sort();
+  }
+
+  Widget _buildTagFilter() {
+    final names = _tagNames;
+    if (names.isEmpty) return const SizedBox.shrink();
+
+    return SizedBox(
+      height: 40,
+      child: ListView(
+        scrollDirection: Axis.horizontal,
+        children: [
+          for (final name in names)
+            Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: FilterChip(
+                label: Text(name),
+                selected: _selectedTag == name,
+                onSelected: (on) =>
+                    setState(() => _selectedTag = on ? name : null),
+                selectedColor: AppColors.accent,
+                backgroundColor: AppColors.surface,
+                checkmarkColor: Colors.black,
+                labelStyle: GoogleFonts.montserrat(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600,
+                  color: _selectedTag == name
+                      ? Colors.black
+                      : AppColors.accent,
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildCoachCard(Map<String, dynamic> coach) {
     final user = coach['user'];
 
@@ -82,7 +126,7 @@ class _ExplorePageState extends State<ExplorePage> {
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(10),
           border: Border.all(color: Colors.white12),
-          color: const Color(0xff1b2a41),
+          color: AppColors.surface,
         ),
         child: Padding(
           padding: const EdgeInsets.all(16),
@@ -90,7 +134,7 @@ class _ExplorePageState extends State<ExplorePage> {
             children: [
               CircleAvatar(
                 radius: 22,
-                backgroundColor: const Color(0xffffd398),
+                backgroundColor: AppColors.accent,
                 child: const Icon(Icons.person, color: Colors.black),
               ),
 
@@ -133,7 +177,7 @@ class _ExplorePageState extends State<ExplorePage> {
 
               const Icon(
                 Icons.chevron_right,
-                color: Color(0xffffd398),
+                color: AppColors.accent,
               )
             ],
           ),
@@ -147,12 +191,12 @@ class _ExplorePageState extends State<ExplorePage> {
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: const Color(0xffffd398)),
+        border: Border.all(color: AppColors.accent),
       ),
       child: Text(
         label,
         style: GoogleFonts.montserrat(
-          color: const Color(0xffffd398),
+          color: AppColors.accent,
           fontSize: 10,
           fontWeight: FontWeight.w600,
         ),
@@ -166,6 +210,7 @@ class _ExplorePageState extends State<ExplorePage> {
       return Scaffold(
         backgroundColor: Theme.of(context).colorScheme.primary,
         appBar: AppBar(
+        automaticallyImplyLeading: false,
           title: const Text('Explore'),
           backgroundColor: Theme.of(context).colorScheme.primary,
         ),
@@ -175,18 +220,18 @@ class _ExplorePageState extends State<ExplorePage> {
             style: GoogleFonts.montserrat(color: Colors.white54),
           ),
         ),
-        bottomNavigationBar: const AppBottomNav(currentPage: 'explore'),
       );
     }
 
     return Scaffold(
       backgroundColor: Theme.of(context).colorScheme.primary,
       appBar: AppBar(
+        automaticallyImplyLeading: false,
         title: const Text('Explore Coaches'),
         backgroundColor: Theme.of(context).colorScheme.primary,
         actions: [
           IconButton(
-            icon: const Icon(Icons.refresh, color: Color(0xffffd398)),
+            icon: const Icon(Icons.refresh, color: AppColors.accent),
             onPressed: _fetchExplore,
           )
         ],
@@ -196,7 +241,7 @@ class _ExplorePageState extends State<ExplorePage> {
         child: _isLoading
             ? const Center(
                 child: CircularProgressIndicator(
-                  color: Color(0xffffd398),
+                  color: AppColors.accent,
                 ),
               )
             : _errorMessage != null
@@ -212,19 +257,20 @@ class _ExplorePageState extends State<ExplorePage> {
                       )
                     : ListView(
                         children: [
+                          _buildTagFilter(),
+                          const SizedBox(height: 12),
                           Text(
-                            '${_coaches.length} verified coaches',
+                            '${filterCoachesByTag(_coaches, _selectedTag).length} verified coaches',
                             style: GoogleFonts.montserrat(
                               color: Colors.white54,
                               fontSize: 13,
                             ),
                           ),
                           const SizedBox(height: 16),
-                          ..._coaches.map(_buildCoachCard),
+                          ...filterCoachesByTag(_coaches, _selectedTag).map(_buildCoachCard),
                         ],
                       ),
       ),
-      bottomNavigationBar: const AppBottomNav(currentPage: 'explore'),
     );
   }
 }
