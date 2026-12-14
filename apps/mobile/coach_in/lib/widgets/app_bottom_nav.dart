@@ -16,7 +16,6 @@ class AppBottomNav extends StatelessWidget {
     this.profileBadge = 0,
   });
 
-  static const profileIndex = 3;
 
   static const items = <({IconData icon, String label})>[
     (icon: Icons.explore, label: 'Explore'),
@@ -24,6 +23,9 @@ class AppBottomNav extends StatelessWidget {
     (icon: Icons.fitness_center, label: 'Programmes'),
     (icon: Icons.person, label: 'Profile'),
   ];
+
+  /// The Profile tab is always the last one.
+  static final profileIndex = items.length - 1;
 
   @override
   Widget build(BuildContext context) {
