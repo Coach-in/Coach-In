@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../services/api_service.dart';
 import '../widgets/app_bottom_nav.dart';
 import './conversations_page.dart';
 import './explore_page.dart';
@@ -24,9 +25,25 @@ class _MainShellState extends State<MainShell> {
   static const _reloadOnSelect = {1, 2, 3};
 
   int _index = 0;
+  int _unread = 0;
   final List<int> _reloads = List.filled(AppBottomNav.items.length, 0);
 
+  @override
+  void initState() {
+    super.initState();
+    _refreshUnread();
+  }
+
+  /// The badge is best effort: a failed fetch keeps the previous value.
+  Future<void> _refreshUnread() async {
+    try {
+      final count = await ApiService().fetchUnreadNotificationCount();
+      if (mounted) setState(() => _unread = count);
+    } catch (_) {}
+  }
+
   void _select(int i) {
+    _refreshUnread();
     if (i == _index) return;
     setState(() {
       _index = i;
@@ -50,7 +67,11 @@ class _MainShellState extends State<MainShell> {
           _tab(4, const ProfilePage()),
         ],
       ),
-      bottomNavigationBar: AppBottomNav(currentIndex: _index, onTap: _select),
+      bottomNavigationBar: AppBottomNav(
+        currentIndex: _index,
+        onTap: _select,
+        profileBadge: _unread,
+      ),
     );
   }
 }
