@@ -17,8 +17,7 @@ import { ChatService, MessageView, ReadReceipt } from './chat.service';
 import { SocketReadDto, SocketSendMessageDto } from './dto/socket-message.dto';
 
 export type ChatAck<T> =
-  | { ok: true; data: T }
-  | { ok: false; status: number; error: string };
+  { ok: true; data: T } | { ok: false; status: number; error: string };
 
 interface ChatSocketData {
   user?: AuthUser;

@@ -1,7 +1,6 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { ForbiddenException, NotFoundException } from '@nestjs/common';
-import { Repository } from 'typeorm';
 
 import { CoachsService } from './coachs.service';
 import { Coach } from './entities/coach.entity';
@@ -56,7 +55,7 @@ describe('CoachsService', () => {
         CoachsService,
         {
           provide: getRepositoryToken(Coach),
-          useValue: coachRepositoryMock as unknown as Repository<Coach>,
+          useValue: coachRepositoryMock,
         },
         { provide: TagsService, useValue: tagsServiceMock },
       ],
