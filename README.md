@@ -75,6 +75,8 @@ Infra           →  Docker Compose · CI/CD · Cloud Provider
 | Athlètes | `GET /athletes/me` · `GET/PATCH/DELETE /athletes/:id` |
 | Relations | `POST /relationships` · `GET /relationships` · `POST /relationships/:id/accept` · `POST /relationships/:id/refuse` |
 | Notifications | `GET /notifications` · `PATCH /notifications/:id/seen` · `DELETE /notifications/:id` |
+| Chat | `GET /conversations` · `GET/POST /conversations/:id/messages` · `PATCH /conversations/:id/read` · Socket.IO sur `/chat` (relation acceptée) |
+| Notes du coach | `GET/POST /athletes/:athleteId/notes` · `PATCH/DELETE /athletes/:athleteId/notes/:noteId` (coach de l'athlète uniquement, notes privées) |
 | Vérification des coachs | `POST /coach-documents/upload/:coachId` · `GET /coach-documents` (admin) · `POST /coach-documents/:id/accept` · `…/refuse` (admin) |
 | Tags | `GET /tags` · `GET /tag-categories` (public) · création et suppression réservées aux admins |
 

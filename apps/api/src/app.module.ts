@@ -31,6 +31,8 @@ import { ProgrammeDay } from './programmes/entities/programme-day.entity';
 import { ProgrammeExercise } from './programmes/entities/programme-exercise.entity';
 import { ChatModule } from './chat/chat.module';
 import { Message } from './chat/entities/message.entity';
+import { NotesModule } from './notes/notes.module';
+import { CoachNote } from './notes/entities/coach-note.entity';
 
 const isProduction = (config: ConfigService): boolean =>
   config.get<string>('NODE_ENV') === 'production';
@@ -67,6 +69,7 @@ const synchronize = (config: ConfigService): boolean => {
           ProgrammeDay,
           ProgrammeExercise,
           Message,
+          CoachNote,
         ],
         synchronize: synchronize(config),
         migrations: [join(__dirname, 'database', 'migrations', '*.{js,ts}')],
@@ -89,6 +92,7 @@ const synchronize = (config: ConfigService): boolean => {
     ExercisesModule,
     ProgrammesModule,
     ChatModule,
+    NotesModule,
   ],
   controllers: [AppController],
   providers: [AppService],
