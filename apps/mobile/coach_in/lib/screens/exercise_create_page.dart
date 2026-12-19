@@ -8,12 +8,14 @@ import '../services/api_service.dart';
 import '../utils/exercise_utils.dart';
 import '../config/app_colors.dart';
 
-/// Creates an exercise in the shared catalogue, with an optional image.
-/// Pops with the created exercise (including its `imageUrl` when uploaded).
+/// Creates an exercise in the shared catalogue, with an optional image, or
+/// edits [exercise] when given. Pops with the saved exercise (including its
+/// `imageUrl` when an image was uploaded).
 class ExerciseCreatePage extends StatefulWidget {
   final String initialName;
+  final Map<String, dynamic>? exercise;
 
-  const ExerciseCreatePage({super.key, this.initialName = ''});
+  const ExerciseCreatePage({super.key, this.initialName = '', this.exercise});
 
   @override
   State<ExerciseCreatePage> createState() => _ExerciseCreatePageState();
@@ -21,9 +23,12 @@ class ExerciseCreatePage extends StatefulWidget {
 
 class _ExerciseCreatePageState extends State<ExerciseCreatePage> {
   final ApiService _apiService = ApiService();
-  late final TextEditingController _name =
-      TextEditingController(text: widget.initialName);
-  final TextEditingController _description = TextEditingController();
+  late final TextEditingController _name = TextEditingController(
+      text: widget.exercise?['name'] ?? widget.initialName);
+  late final TextEditingController _description =
+      TextEditingController(text: widget.exercise?['description'] ?? '');
+
+  bool get _isEditing => widget.exercise != null;
 
   File? _image;
   String? _imageExtension;
@@ -72,16 +77,24 @@ class _ExerciseCreatePageState extends State<ExerciseCreatePage> {
 
     Map<String, dynamic> exercise;
     try {
-      exercise = await _apiService.createExercise(
-        _name.text,
-        description: _description.text,
-      );
+      exercise = _isEditing
+          ? await _apiService.updateExercise(
+              widget.exercise!['id'],
+              name: _name.text,
+              description: _description.text,
+            )
+          : await _apiService.createExercise(
+              _name.text,
+              description: _description.text,
+            );
     } catch (e) {
       if (!mounted) return;
       setState(() {
         _isSaving = false;
-        _errorMessage =
-            errorMessage(e, fallback: "Création de l'exercice impossible.");
+        _errorMessage = errorMessage(e,
+            fallback: _isEditing
+                ? "Modification de l'exercice impossible."
+                : "Création de l'exercice impossible.");
       });
       return;
     }
@@ -93,7 +106,9 @@ class _ExerciseCreatePageState extends State<ExerciseCreatePage> {
             exercise['id'], _image!, _imageExtension!);
       } catch (e) {
         // The exercise exists already: keep it and tell the user about the image.
-        warning = "Exercice créé, mais l'image n'a pas pu être envoyée.";
+        warning = _isEditing
+            ? "Exercice modifié, mais l'image n'a pas pu être envoyée."
+            : "Exercice créé, mais l'image n'a pas pu être envoyée.";
       }
     }
 
@@ -122,7 +137,13 @@ class _ExerciseCreatePageState extends State<ExerciseCreatePage> {
           border: Border.all(color: Colors.white12),
         ),
         clipBehavior: Clip.antiAlias,
-        child: _image == null
+        child: _image == null && widget.exercise?['imageUrl'] != null
+            ? Image.network(
+                widget.exercise!['imageUrl'],
+                fit: BoxFit.cover,
+                errorBuilder: (_, _, _) => const SizedBox.shrink(),
+              )
+            : _image == null
             ? Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
@@ -174,7 +195,7 @@ class _ExerciseCreatePageState extends State<ExerciseCreatePage> {
     return Scaffold(
       backgroundColor: Theme.of(context).colorScheme.primary,
       appBar: AppBar(
-        title: const Text('Nouvel exercice'),
+        title: Text(_isEditing ? "Modifier l'exercice" : 'Nouvel exercice'),
         backgroundColor: Theme.of(context).colorScheme.primary,
       ),
       body: ListView(
@@ -224,7 +245,7 @@ class _ExerciseCreatePageState extends State<ExerciseCreatePage> {
                     ),
                   )
                 : Text(
-                    "Créer l'exercice",
+                    _isEditing ? 'Enregistrer' : "Créer l'exercice",
                     style: GoogleFonts.montserrat(
                       fontSize: 16,
                       color: Colors.black,
