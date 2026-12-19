@@ -17,8 +17,7 @@ import { CreateExerciseDto } from './dto/create-exercise.dto';
 import { UpdateExerciseDto } from './dto/update-exercise.dto';
 
 type Creator =
-  | { kind: 'coach'; coach: Coach }
-  | { kind: 'athlete'; athlete: Athlete };
+  { kind: 'coach'; coach: Coach } | { kind: 'athlete'; athlete: Athlete };
 
 export type ExerciseResponse = Exercise & { imageUrl: string | null };
 

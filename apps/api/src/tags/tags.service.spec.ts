@@ -1,7 +1,6 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { ConflictException, NotFoundException } from '@nestjs/common';
-import { Repository } from 'typeorm';
 
 import { TagsService } from './tags.service';
 import { TagCategoriesService } from './tag-categories.service';
@@ -40,7 +39,7 @@ describe('TagsService', () => {
         TagsService,
         {
           provide: getRepositoryToken(Tag),
-          useValue: tagRepositoryMock as unknown as Repository<Tag>,
+          useValue: tagRepositoryMock,
         },
         { provide: TagCategoriesService, useValue: tagCategoriesServiceMock },
       ],

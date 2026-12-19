@@ -45,20 +45,19 @@ describe('NotificationsService', () => {
   const receiver = { id: 'user-1', username: 'john_athlete' } as User;
   const sender = { id: 'user-2', username: 'jane_coach' } as User;
 
-  const notification = (overrides: Partial<Notification> = {}) =>
-    ({
-      id: '3f0c2a1e-0000-4000-8000-000000000001',
-      message: 'jane_coach a accepté votre demande de coaching.',
-      type: NotificationType.RELATIONSHIP_ACCEPTED,
-      data: null,
-      link: null,
-      status: NotificationStatus.UNSEEN,
-      readAt: null,
-      sentAt: new Date('2026-03-11T12:00:00.123Z'),
-      sender,
-      receiver,
-      ...overrides,
-    }) as Notification;
+  const notification = (overrides: Partial<Notification> = {}) => ({
+    id: '3f0c2a1e-0000-4000-8000-000000000001',
+    message: 'jane_coach a accepté votre demande de coaching.',
+    type: NotificationType.RELATIONSHIP_ACCEPTED,
+    data: null,
+    link: null,
+    status: NotificationStatus.UNSEEN,
+    readAt: null,
+    sentAt: new Date('2026-03-11T12:00:00.123Z'),
+    sender,
+    receiver,
+    ...overrides,
+  });
 
   beforeEach(async () => {
     jest.clearAllMocks();

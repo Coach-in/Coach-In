@@ -49,14 +49,13 @@ describe('ChatService', () => {
   const relationship = (
     status = RelationshipStatus.ACCEPTED,
     id = conversationId,
-  ): Relationship =>
-    ({
-      id,
-      athlete,
-      coach,
-      status,
-      createdAt: new Date('2026-11-01T10:00:00.000Z'),
-    }) as Relationship;
+  ): Relationship => ({
+    id,
+    athlete,
+    coach,
+    status,
+    createdAt: new Date('2026-11-01T10:00:00.000Z'),
+  });
 
   const message = (
     id: string,

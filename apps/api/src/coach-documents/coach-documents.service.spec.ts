@@ -7,7 +7,6 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { Repository } from 'typeorm';
 import {
   CreateBucketCommand,
   DeleteObjectCommand,
@@ -163,12 +162,11 @@ describe('CoachDocumentsService', () => {
         CoachDocumentsService,
         {
           provide: getRepositoryToken(CoachDocument),
-          useValue:
-            documentRepositoryMock as unknown as Repository<CoachDocument>,
+          useValue: documentRepositoryMock,
         },
         {
           provide: getRepositoryToken(Coach),
-          useValue: coachRepositoryMock as unknown as Repository<Coach>,
+          useValue: coachRepositoryMock,
         },
         { provide: ConfigService, useValue: configMock },
         { provide: NotificationsService, useValue: notificationsServiceMock },
@@ -279,7 +277,7 @@ describe('CoachDocumentsService', () => {
       const renamed = {
         ...file,
         originalname: 'diploma.php',
-      } as Express.Multer.File;
+      };
 
       await service.upload(renamed, coach.id, ownerAuth);
 

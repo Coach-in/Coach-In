@@ -154,7 +154,7 @@ describe('ExercisesService', () => {
     });
 
     it('forbids editing an exercise created by another coach', async () => {
-      mockExercises({ ...ownExercise, createdById: 'coach-2' } as Exercise);
+      mockExercises({ ...ownExercise, createdById: 'coach-2' });
 
       await expect(
         service.update('user-1', 'ex-1', { description: 'x' }),
@@ -168,7 +168,7 @@ describe('ExercisesService', () => {
         ...ownExercise,
         createdById: null,
         createdByAthleteId: 'athlete-1',
-      } as Exercise);
+      });
 
       await service.update('user-2', 'ex-1', { description: 'x' });
 
@@ -188,7 +188,7 @@ describe('ExercisesService', () => {
     });
 
     it('forbids editing a built-in exercise', async () => {
-      mockExercises({ ...ownExercise, createdById: null } as Exercise);
+      mockExercises({ ...ownExercise, createdById: null });
 
       await expect(
         service.update('user-1', 'ex-1', { description: 'x' }),
@@ -219,7 +219,7 @@ describe('ExercisesService', () => {
 
     it('deletes the exercise and its image', async () => {
       const withImage = { ...ownExercise, s3Key: 'exercises/ex-1/a.png' };
-      mockExercises(withImage as Exercise);
+      mockExercises(withImage);
 
       await service.remove('user-1', 'ex-1');
 
@@ -230,7 +230,7 @@ describe('ExercisesService', () => {
     });
 
     it('still succeeds when the image cannot be deleted from storage', async () => {
-      mockExercises({ ...ownExercise, s3Key: 'k' } as Exercise);
+      mockExercises({ ...ownExercise, s3Key: 'k' });
       storageService.delete.mockRejectedValueOnce(new Error('minio down'));
 
       await expect(service.remove('user-1', 'ex-1')).resolves.toBeUndefined();
@@ -239,7 +239,7 @@ describe('ExercisesService', () => {
 
   describe('uploadImage', () => {
     it('stores the new image and deletes the previous one', async () => {
-      mockExercises({ ...ownExercise, s3Key: 'old.png' } as Exercise);
+      mockExercises({ ...ownExercise, s3Key: 'old.png' });
       const file = {
         originalname: 'bench.png',
         mimetype: 'image/png',

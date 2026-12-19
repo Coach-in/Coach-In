@@ -37,8 +37,7 @@ import { CreateProgrammeExerciseDto } from './dto/create-programme-exercise.dto'
 import { UpdateProgrammeExerciseDto } from './dto/update-programme-exercise.dto';
 
 type Actor =
-  | { kind: 'coach'; coach: Coach }
-  | { kind: 'athlete'; athlete: Athlete };
+  { kind: 'coach'; coach: Coach } | { kind: 'athlete'; athlete: Athlete };
 
 @Injectable()
 export class ProgrammesService {

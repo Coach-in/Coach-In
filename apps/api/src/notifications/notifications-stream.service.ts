@@ -30,13 +30,11 @@ export class NotificationsStream {
   forUser(userId: string): Observable<MessageEvent> {
     const notifications = this.published.pipe(
       filter((notification) => notification.receiver.id === userId),
-      map(
-        (notification): MessageEvent => ({
-          type: 'notification',
-          id: notification.id,
-          data: notification,
-        }),
-      ),
+      map((notification): MessageEvent => ({
+        type: 'notification',
+        id: notification.id,
+        data: notification,
+      })),
     );
     const heartbeat = interval(HEARTBEAT_INTERVAL_MS).pipe(
       map((): MessageEvent => ({ type: 'heartbeat', data: '' })),
